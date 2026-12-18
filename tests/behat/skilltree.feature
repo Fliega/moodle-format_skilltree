@@ -25,7 +25,7 @@ Feature: Skill map in the Skill tree course format
     Given I am on the "CS101" "Course" page logged in as "student1"
     Then I should see "Skill map"
     And I should see "Overall mastery:"
-    When I click on "Skill 1" "button" in "[data-region='st-map']" "css_element"
+    When I click on "Skill 1" "button" in the "[data-region='st-map']" "css_element"
     Then "[data-region='st-drawer']" "css_element" should be visible
     And I should see "While loops guide" in the "[data-region='st-drawer']" "css_element"
     And I should see "Start" in the "[data-region='st-drawer']" "css_element"
@@ -40,11 +40,11 @@ Feature: Skill map in the Skill tree course format
     Given I am on the "CS101" "Course" page logged in as "teacher1"
     And I turn editing mode on
     Then I should see "Skill map editor"
-    When I click on "Skill 2" "button" in "[data-region='st-map']" "css_element"
+    When I click on "Skill 2" "button" in the "[data-region='st-map']" "css_element"
     Then "[data-region='st-inspector']" "css_element" should be visible
     And I set the field with xpath "//input[@data-field='xp']" to "30"
     And I set the field with xpath "//select[@data-region='st-add-from']" to "Skill 1"
-    And I click on "Add prerequisite" "button" in "[data-region='st-inspector']" "css_element"
+    And I click on "Add prerequisite" "button" in the "[data-region='st-inspector']" "css_element"
     And I should see "Skill 1" in the "[data-region='st-links-in']" "css_element"
     And I click on "Save map" "button"
     And I should see "Skill map saved."
