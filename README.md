@@ -1,2 +1,54 @@
-# moodle-format_skilltree
-Moodle course format that turns course sections into an interactive skill tree with prerequisite unlocks
+# Skill tree course format for Moodle
+
+[![Moodle Plugin CI](https://github.com/Fliega/moodle-format_skilltree/actions/workflows/ci.yml/badge.svg)](https://github.com/Fliega/moodle-format_skilltree/actions/workflows/ci.yml)
+![Moodle 4.5 to 5.3](https://img.shields.io/badge/Moodle-4.5%20to%205.3-orange)
+![License GPL v3 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
+
+`format_skilltree` turns the course page into a map of skills. Each course section is a skill node, and prerequisite links between nodes decide when a skill unlocks. Unlocking uses Moodle's own activity completion and access restrictions, so the gradebook, the course index, reports and the Moodle app keep working as usual.
+
+The plugin is in alpha and is being built in stages. The current release provides the course format, its settings and its database tables. Sections are shown as a standard list until the map view arrives.
+
+## Requirements
+
+* Moodle 4.5 LTS or later (tested up to 5.3)
+* PHP 8.1 or later
+
+## Installation
+
+1. Download the latest `format_skilltree-v<version>.zip` from the [releases page](https://github.com/Fliega/moodle-format_skilltree/releases).
+2. In Moodle, go to *Site administration > Plugins > Install plugins* and upload the zip, or extract it to `course/format/skilltree` (`public/course/format/skilltree` on Moodle 5.1 and later).
+3. Visit *Site administration > Notifications* to finish the installation.
+
+## Configuration
+
+Site defaults are under *Site administration > Plugins > Course formats > Skill tree*. Teachers can change each one in the course settings:
+
+| Setting | What it does |
+| :--- | :--- |
+| Map layout | Prerequisite graph, specialisation tracks, constellation or milestone path. |
+| Starting view for students | Skill map or structured list. Students can switch at any time. |
+| Pin the course hub | Shows section 0 as a banner above the map instead of as a skill. |
+| Enforce prerequisites as access restrictions | Copies prerequisite links into the section access restrictions. |
+
+## Capabilities
+
+* `format/skilltree:managegraph`: arrange the skill tree and its prerequisite links (editing teachers and managers by default).
+
+## Privacy
+
+The format stores course structure only (node positions, styles and links). It stores no personal data.
+
+## Roadmap
+
+* Prerequisite engine, events and course import of existing access restrictions
+* Web services for the map editor, backup and restore
+* Interactive map for students, drag-and-drop editor for teachers, dark mode and keyboard navigation
+* Moodle app support, automated tests and screenshots
+
+## License
+
+Copyright 2026 [Fliega](https://github.com/Fliega).
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [LICENSE](LICENSE).
+
+Use at your own risk.
