@@ -106,7 +106,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
      */
     public function process_format_skilltree_edge($data) {
         $data = (object) $data;
-        restore_dbops::set_backup_ids_record($this->get_restoreid(), self::EDGE_ITEM, $data->id, 0, null, null, $data);
+        restore_dbops::set_backup_ids_record($this->get_restoreid(), self::EDGE_ITEM, $data->id, 0, null, $data);
     }
 
     /**
