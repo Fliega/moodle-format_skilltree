@@ -1,0 +1,44 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_skilltree/local/content
+
+    Course page of the Skill tree format. Editors get the map editor above the sections; learners get the
+    pinned course hub followed by the skill map and list. Single section pages keep the core layout.
+
+    Example context (json):
+    {
+        "title": "Course",
+        "format": "skilltree",
+        "sectionreturn": "null",
+        "pagesectionid": "null",
+        "sections": [],
+        "skilltree": {
+            "courseid": 2, "treemode": "dag", "treemodelabel": "Prerequisite graph", "editing": false, "canedit": false,
+            "ismap": true, "islist": false, "width": 280, "height": 184, "nodewidth": 200, "nodeheight": 104,
+            "hasnodes": false, "nodes": [], "edges": [],
+            "minimap": {"width": 160, "height": 91, "boxes": []},
+            "summary": {"mastered": 0, "total": 0, "percent": 0, "xp": 0, "xptotal": 0},
+            "hasnext": false, "hasissues": false, "issues": []
+        }
+    }
+}}
+<div class="format-skilltree">
+    {{#skilltree}}{{#editing}}{{> format_skilltree/skilltree_canvas }}{{/editing}}{{/skilltree}}
+    {{> core_courseformat/local/content }}
+    {{#skilltree}}{{^editing}}{{> format_skilltree/skilltree_canvas }}{{/editing}}{{/skilltree}}
+</div>

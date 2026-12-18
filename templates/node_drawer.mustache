@@ -1,0 +1,113 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+
+{{!
+    @template format_skilltree/node_drawer
+
+    Details of one skill: state, prerequisites, summary, activities and what mastering it unlocks.
+    Rendered once per skill in the structured list; the skill drawer on the map shows a copy of it.
+
+    Example context (json):
+    {
+        "sectionid": 12, "sectionnum": 2, "name": "Control flow and loops", "icon": "fa-code", "tier": "core",
+        "tierlabel": "Core", "state": "in_progress", "statelabel": "In progress", "stateicon": "fa-spinner",
+        "islocked": false, "ismastered": false, "isavailable": false, "isinprogress": true, "hasxp": true,
+        "xppoints": 50, "hidden": false, "hastotal": true, "done": 3, "total": 4, "percent": 75,
+        "criteria": "Complete all 4 tracked activities.",
+        "hasprerequisites": true,
+        "prerequisites": [{"sectionid": 11, "name": "Variables and types", "met": true, "optional": false}],
+        "hasmissing": false, "missing": [],
+        "hasunlocks": true, "unlocknames": "Data structures",
+        "unlocks": [{"sectionid": 13, "name": "Data structures"}],
+        "restriction": "",
+        "summary": "<p>Conditional logic, for and while loops, and nested loop patterns.</p>",
+        "hasactivities": true,
+        "activities": [
+            {
+                "cmid": 31, "name": "While loops guide", "modname": "Page", "iconurl": "https://example.com/icon.svg",
+                "url": "https://example.com/mod/page/view.php?id=31", "available": true, "tracked": true,
+                "complete": true, "restriction": ""
+            },
+            {
+                "cmid": 32, "name": "Loop logic check", "modname": "Quiz", "iconurl": "https://example.com/icon.svg",
+                "url": "https://example.com/mod/quiz/view.php?id=32", "available": true, "tracked": true,
+                "complete": false, "restriction": ""
+            }
+        ],
+        "url": "https://example.com/course/section.php?id=12"
+    }
+}}
+<div class="st-skill st-state-{{state}}" data-region="st-skill" data-sectionid="{{sectionid}}" data-sectionnum="{{sectionnum}}">
+    <h4 class="st-skill-name h5 mb-2" data-region="st-skill-name">
+        <i class="icon fa {{icon}} st-skill-icon" aria-hidden="true"></i>{{name}}
+    </h4>
+    <div class="st-skill-tags mb-2">
+        <span class="st-pill st-pill-state"><i class="icon fa {{stateicon}} m-0" aria-hidden="true"></i>
+            {{statelabel}}{{#hastotal}}{{^islocked}} &middot; {{#str}} percentcomplete, format_skilltree, {{percent}} {{/str}}{{/islocked}}{{/hastotal}}</span>
+        <span class="st-pill">{{tierlabel}}</span>
+        {{#hasxp}}<span class="st-pill st-pill-xp">{{#str}} xpplus, format_skilltree, {{xppoints}} {{/str}}</span>{{/hasxp}}
+        {{#hidden}}<span class="st-pill st-pill-hidden">{{#str}} hiddenfromstudents {{/str}}</span>{{/hidden}}
+    </div>
+    {{#summary}}<div class="st-skill-summary mb-2">{{{.}}}</div>{{/summary}}
+    {{#hasprerequisites}}
+    <p class="st-skill-requires mb-2">
+        <span class="st-muted">{{#str}} requires, format_skilltree {{/str}}</span>
+        {{#prerequisites}}
+        <span class="st-req {{#met}}is-met{{/met}}">
+            <i class="icon fa {{#met}}fa-circle-check{{/met}}{{^met}}fa-lock{{/met}} m-0" aria-hidden="true"></i>
+            <a href="#" data-action="st-open" data-sectionid="{{sectionid}}">{{name}}</a>
+            ({{#met}}{{#str}} state_mastered, format_skilltree {{/str}}{{/met}}{{^met}}{{#optional}}{{#str}} optional, format_skilltree {{/str}}{{/optional}}{{^optional}}{{#str}} notyet, format_skilltree {{/str}}{{/optional}}{{/met}})
+        </span>
+        {{/prerequisites}}
+    </p>
+    {{/hasprerequisites}}
+    <p class="st-skill-criteria st-muted small mb-2"><strong>{{#str}} tomaster, format_skilltree {{/str}}</strong> {{criteria}}</p>
+    {{#restriction}}<div class="st-skill-restriction mb-2">{{{.}}}</div>{{/restriction}}
+    {{#hasactivities}}
+    <ul class="st-activities">
+        {{#activities}}
+        <li class="st-activity{{#complete}} is-complete{{/complete}}{{^available}} is-unavailable{{/available}}">
+            <img class="st-activity-icon" src="{{iconurl}}" alt="">
+            <div class="st-activity-body">
+                <span class="st-activity-name">{{#url}}<a href="{{.}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}</span>
+                <small class="st-muted d-block">{{modname}}</small>
+                {{#restriction}}<div class="st-activity-restriction small">{{{.}}}</div>{{/restriction}}
+            </div>
+            <span class="st-activity-status">
+                {{#complete}}<span class="st-pill st-pill-done"><i class="icon fa fa-check m-0" aria-hidden="true"></i> {{#str}} completed, format_skilltree {{/str}}</span>{{/complete}}
+                {{^complete}}{{#available}}{{#url}}<a class="btn btn-sm btn-primary" href="{{.}}" tabindex="-1" aria-hidden="true">{{#str}} open, format_skilltree {{/str}}</a>{{/url}}{{/available}}{{/complete}}
+                {{^available}}<span class="st-pill"><i class="icon fa fa-lock m-0" aria-hidden="true"></i> {{#str}} restricted, format_skilltree {{/str}}</span>{{/available}}
+            </span>
+        </li>
+        {{/activities}}
+    </ul>
+    {{/hasactivities}}
+    {{^hasactivities}}<p class="st-muted mb-2">{{#str}} noactivities, format_skilltree {{/str}}</p>{{/hasactivities}}
+    {{#hasunlocks}}
+    <p class="st-skill-unlocks small mb-2">
+        <i class="icon fa fa-unlock-keyhole m-0" aria-hidden="true"></i>
+        {{#str}} unlocksnext, format_skilltree, {{unlocknames}} {{/str}}{{#hasxp}} &middot; {{#str}} xpplus, format_skilltree, {{xppoints}} {{/str}}{{/hasxp}}
+    </p>
+    {{/hasunlocks}}
+    {{^islocked}}
+    <div class="st-skill-actions">
+        <a class="btn btn-sm btn-outline-primary" href="{{url}}">
+            {{#isavailable}}{{#str}} start, format_skilltree {{/str}}{{/isavailable}}{{#isinprogress}}{{#str}} continue, format_skilltree {{/str}}{{/isinprogress}}{{#ismastered}}{{#str}} review, format_skilltree {{/str}}{{/ismastered}}
+        </a>
+    </div>
+    {{/islocked}}
+</div>

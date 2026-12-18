@@ -2,6 +2,18 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 0.4.0
+
+* Course page: a status strip (overall mastery, completed skills, XP, next recommended skill) and an interactive skill map with pan, zoom, fit to screen, search, a mini-map and a jump to the next skill. Skill cards show their state, progress, XP and missing prerequisites.
+* Skill drawer with the summary, prerequisites, activities and their completion, and what mastering the skill unlocks. Links such as `#section-3` from the course index open the matching skill.
+* Structured list view with the same details, for screen readers and small screens. The choice between map and list is kept per user.
+* Keyboard support: skills follow the prerequisite order, arrow keys move along links, Escape closes the drawer.
+* Map editor in edit mode: drag skills on a 20 pixel grid (or move them with the arrow keys), link skills with their ports or from the inspector, choose the unlock condition, enforcement, tier, XP, mastery rule, accent colour and icon, rename skills, auto-layout in any of the four layouts and save. Loops are refused while editing.
+* Light and dark colour modes through the Bootstrap colour tokens; reduced motion is respected.
+* Skills tab in the Moodle App with the skills in prerequisite order, their state and what they still need.
+* Wider skill cards (200 pixels) and more room between layout columns (260 pixels).
+* README screenshots of the student map and the teacher editor.
+
 ## 0.3.0
 
 * Web services `format_skilltree_get_graph` (skills, links, the user's progress and, for editors, linter findings; also available to the Moodle app), `format_skilltree_save_graph` and `format_skilltree_auto_layout` (layout preview, nothing saved).
