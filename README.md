@@ -6,7 +6,13 @@
 
 `format_skilltree` turns the course page into a map of skills. Each course section is a skill node, and prerequisite links between nodes decide when a skill unlocks. Unlocking uses Moodle's own activity completion and access restrictions, so the gradebook, the course index, reports and the Moodle app keep working as usual.
 
-The plugin is in alpha and is being built in stages. The current release provides the course format, its settings, the prerequisite engine and the sync with Moodle access restrictions. Sections are shown as a standard list until the map view arrives.
+The plugin is in alpha and is being built in stages. The current release provides the course format, its settings, the prerequisite engine, the sync with Moodle access restrictions, the skill map for students, the map editor for teachers and a Skills tab in the Moodle App.
+
+## Using the skill map
+
+Students see a status strip with their overall mastery, completed skills, XP and the next recommended skill, followed by the map. Drag the background to move around, use the zoom buttons or Ctrl and the mouse wheel, search for a skill, or select **Fit to screen** and **Next skill**. Selecting a skill opens its details: summary, prerequisites, activities with their completion, and what it unlocks. **Structured list** shows the same skills as an outline; the choice is remembered.
+
+Teachers turn on edit mode to arrange the map above the usual sections. Drag skills (or focus one and use the arrow keys), link a prerequisite by selecting the filled dot on its right and then the skill it unlocks, and select a skill to set its name, XP, tier, mastery rule, unlock condition, enforcement, colour and icon. **Auto-layout** proposes positions for the chosen layout. Nothing changes for students until **Save map**.
 
 ## Requirements
 
@@ -60,8 +66,8 @@ Skill and link records describe the course, not people. The only personal data i
 
 ## Roadmap
 
-* Interactive map for students, drag-and-drop editor for teachers, dark mode and keyboard navigation
-* Moodle app support, automated tests and screenshots
+* Behat scenarios for the map and the editor
+* Badges for mastered tiers and a teacher progress overview per skill
 
 ## License
 

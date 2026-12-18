@@ -1,0 +1,387 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+
+{{!
+    @template format_skilltree/skilltree_canvas
+
+    Skill map: status strip, view toggle, pan and zoom canvas with search and mini-map, structured list and the
+    skill drawer. In edit mode it adds auto-layout, saving, link ports, link labels and the skill inspector.
+
+    Example context (json):
+    {
+        "uniqid": "abc123",
+        "courseid": 2, "treemode": "tracks", "treemodelabel": "Specialisation tracks", "editing": false, "canedit": false,
+        "ismap": true, "islist": false, "width": 512, "height": 360, "nodewidth": 176, "nodeheight": 104,
+        "hasnodes": true,
+        "nodes": [
+            {
+                "sectionid": 11, "sectionnum": 1, "name": "Variables and types", "x": 40, "y": 40, "tier": "foundation",
+                "tierlabel": "Foundation", "icon": "fa-layer-group", "storedicon": "", "colorhex": "", "hascolor": false,
+                "xppoints": 20, "hasxp": true, "rule": "completion", "rulemin": 80, "criteria": "Complete all 4 tracked activities.",
+                "state": "mastered", "statelabel": "Mastered", "stateicon": "fa-check", "islocked": false, "ismastered": true,
+                "isavailable": false, "isinprogress": false, "done": 4, "total": 4, "hastotal": true, "percent": 100,
+                "xp": 20, "missing": [], "hasmissing": false, "requiresnames": "", "hidden": false, "summary": "",
+                "activities": [], "hasactivities": false, "url": "https://example.com/course/section.php?id=11",
+                "restriction": "", "order": 1, "depth": 0, "parents": "", "children": "12",
+                "prerequisites": [], "hasprerequisites": false, "unlocks": [{"sectionid": 12, "name": "Data structures"}],
+                "hasunlocks": true, "unlocknames": "Data structures"
+            },
+            {
+                "sectionid": 12, "sectionnum": 2, "name": "Data structures", "x": 296, "y": 216, "tier": "core",
+                "tierlabel": "Core", "icon": "fa-code", "storedicon": "fa-code", "colorhex": "#1f77b4", "hascolor": true,
+                "xppoints": 0, "hasxp": false, "rule": "grade", "rulemin": 80, "criteria": "Reach 80% in the graded activities.",
+                "state": "locked", "statelabel": "Locked", "stateicon": "fa-lock", "islocked": true, "ismastered": false,
+                "isavailable": false, "isinprogress": false, "done": 0, "total": 6, "hastotal": true, "percent": 0,
+                "xp": 0, "missing": [{"sectionid": 11, "name": "Variables and types"}], "hasmissing": true,
+                "requiresnames": "Variables and types", "hidden": false, "summary": "",
+                "activities": [], "hasactivities": false, "url": "https://example.com/course/section.php?id=12",
+                "restriction": "", "order": 2, "depth": 1, "parents": "11", "children": "",
+                "prerequisites": [{"sectionid": 11, "name": "Variables and types", "met": true, "optional": false}],
+                "hasprerequisites": true, "unlocks": [], "hasunlocks": false, "unlocknames": ""
+            }
+        ],
+        "edges": [
+            {
+                "from": 11, "to": 12, "type": "and", "sync": 1, "ismet": true, "isrecommended": false,
+                "path": "M216 92 C256 92 256 268 296 268", "labelx": 256, "labely": 180, "typelabel": "AND",
+                "label": "Variables and types is required for Data structures"
+            }
+        ],
+        "minimap": {"width": 160, "height": 113, "boxes": [{"x": 13, "y": 13, "w": 55, "h": 33, "state": "mastered"}]},
+        "summary": {"mastered": 1, "total": 2, "percent": 50, "xp": 20, "xptotal": 20},
+        "hasnext": false, "next": null,
+        "hasissues": false, "issues": [],
+        "editor": null
+    }
+}}
+<section class="st-root st-mode-{{treemode}}{{#editing}} st-editing{{/editing}}" id="st-{{uniqid}}" data-region="skilltree"
+    data-courseid="{{courseid}}" data-editing="{{#editing}}1{{/editing}}{{^editing}}0{{/editing}}"
+    data-view="{{#ismap}}map{{/ismap}}{{#islist}}list{{/islist}}" data-treemode="{{treemode}}"
+    data-width="{{width}}" data-height="{{height}}" data-nodewidth="{{nodewidth}}" data-nodeheight="{{nodeheight}}"
+    aria-labelledby="st-{{uniqid}}-title">
+    <div class="st-head">
+        <div>
+            <h3 class="st-title h5 mb-0" id="st-{{uniqid}}-title">
+                {{#editing}}{{#str}} editortitle, format_skilltree {{/str}}{{/editing}}{{^editing}}{{#str}} maptitle, format_skilltree {{/str}}{{/editing}}
+            </h3>
+            <span class="st-muted small">{{treemodelabel}}</span>
+        </div>
+        <div class="st-head-actions">
+            {{^editing}}{{#hasnodes}}
+            <div class="st-segmented" role="group" aria-label="{{#str}} chooseview, format_skilltree {{/str}}">
+                <button type="button" class="st-segment" data-action="st-view" data-view="map" aria-pressed="{{#ismap}}true{{/ismap}}{{^ismap}}false{{/ismap}}">
+                    <i class="icon fa fa-diagram-project m-0" aria-hidden="true"></i> {{#str}} view_map, format_skilltree {{/str}}
+                </button>
+                <button type="button" class="st-segment" data-action="st-view" data-view="list" aria-pressed="{{#islist}}true{{/islist}}{{^islist}}false{{/islist}}">
+                    <i class="icon fa fa-list-ul m-0" aria-hidden="true"></i> {{#str}} view_list, format_skilltree {{/str}}
+                </button>
+            </div>
+            {{/hasnodes}}{{/editing}}
+            {{#editing}}{{#editor}}
+            <label class="st-inline-field">
+                <span class="visually-hidden">{{#str}} treemode, format_skilltree {{/str}}</span>
+                <select class="form-select form-select-sm" data-region="st-layout-mode" aria-label="{{#str}} treemode, format_skilltree {{/str}}">
+                    {{#modes}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/modes}}
+                </select>
+            </label>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="st-tidy">
+                <i class="icon fa fa-diagram-project m-0" aria-hidden="true"></i> {{#str}} tidy, format_skilltree {{/str}}
+            </button>
+            <span class="st-dirty" data-region="st-dirty" hidden><i class="icon fa fa-circle m-0" aria-hidden="true"></i> {{#str}} unsaved, format_skilltree {{/str}}</span>
+            <button type="button" class="btn btn-sm btn-success" data-action="st-save">
+                <i class="icon fa fa-check m-0" aria-hidden="true"></i> {{#str}} savemap, format_skilltree {{/str}}
+            </button>
+            {{/editor}}{{/editing}}
+        </div>
+    </div>
+
+    {{#summary}}
+    <div class="st-strip">
+        <span class="st-strip-item">
+            <span class="st-muted">{{#str}} overallmastery, format_skilltree {{/str}}</span> <strong>{{percent}}%</strong>
+            <span class="st-bar st-bar-inline" role="progressbar" aria-label="{{#str}} overallmastery, format_skilltree {{/str}}" aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{percent}}%"></span></span>
+        </span>
+        <span class="st-strip-item"><span class="st-muted">{{#str}} completedskills, format_skilltree {{/str}}</span> <strong>{{#str}} countof, format_skilltree, { "done": {{mastered}}, "total": {{total}} } {{/str}}</strong></span>
+        {{#xptotal}}<span class="st-strip-item"><span class="st-muted">{{#str}} points, format_skilltree {{/str}}</span> <strong>{{#str}} xp, format_skilltree, {{xp}} {{/str}}</strong></span>{{/xptotal}}
+        {{#hasnext}}{{#next}}
+        <span class="st-strip-item st-strip-next">
+            <span class="st-muted">{{#str}} nextrecommended, format_skilltree {{/str}}</span>
+            <a href="{{url}}" data-action="st-jump" data-sectionid="{{sectionid}}">{{name}}</a>
+        </span>
+        {{/next}}{{/hasnext}}
+    </div>
+    {{/summary}}
+
+    {{#editing}}
+    <details class="st-help">
+        <summary>{{#str}} editorhelp, format_skilltree {{/str}}</summary>
+        <ul class="mb-0">
+            <li>{{#str}} editorhelp_move, format_skilltree {{/str}}</li>
+            <li>{{#str}} editorhelp_link, format_skilltree {{/str}}</li>
+            <li>{{#str}} editorhelp_inspect, format_skilltree {{/str}}</li>
+            <li>{{#str}} editorhelp_save, format_skilltree {{/str}}</li>
+        </ul>
+    </details>
+    {{/editing}}
+
+    <div class="st-issues" data-region="st-issues" {{^hasissues}}hidden{{/hasissues}}>
+        <ul class="mb-0">
+            {{#issues}}<li class="{{#blocking}}st-issue-blocking{{/blocking}}">{{message}}</li>{{/issues}}
+        </ul>
+    </div>
+    <div class="visually-hidden" aria-live="polite" data-region="st-live"></div>
+
+    {{#hasnodes}}
+    <div class="st-map" id="st-{{uniqid}}-map" data-region="st-map" {{#islist}}hidden{{/islist}}>
+        <div class="st-viewport" data-region="st-viewport">
+            <div class="st-stage" data-region="st-stage" style="width: {{width}}px; height: {{height}}px;">
+                <svg class="st-edges" data-region="st-edges" width="{{width}}" height="{{height}}" aria-hidden="true" focusable="false">
+                    <defs>
+                        <marker id="st-{{uniqid}}-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                            <path d="M0 0 L10 5 L0 10 z"></path>
+                        </marker>
+                    </defs>
+                    {{#edges}}
+                    <path class="st-edge st-edge-{{type}}{{#ismet}} is-met{{/ismet}}" d="{{path}}" data-from="{{from}}" data-to="{{to}}"
+                        data-type="{{type}}" data-sync="{{sync}}" marker-end="url(#st-{{uniqid}}-arrow)"><title>{{label}}</title></path>
+                    {{/edges}}
+                </svg>
+                {{#editing}}
+                <div class="st-edge-labels" data-region="st-edge-labels" aria-hidden="true">
+                    {{#edges}}<span class="st-edge-label st-edge-label-{{type}}" data-from="{{from}}" data-to="{{to}}" style="left: {{labelx}}px; top: {{labely}}px;">{{typelabel}}</span>{{/edges}}
+                </div>
+                {{/editing}}
+                <ol class="st-nodes" aria-label="{{#str}} skills, format_skilltree {{/str}}">
+                    {{#nodes}}
+                    <li class="st-node-item" data-region="st-node-item" data-sectionid="{{sectionid}}" style="left: {{x}}px; top: {{y}}px;">
+                        <button type="button" class="st-node st-state-{{state}} st-tier-{{tier}}{{#hidden}} is-hidden{{/hidden}}{{#hascolor}} has-accent{{/hascolor}}" data-region="st-node"
+                            data-sectionid="{{sectionid}}" data-sectionnum="{{sectionnum}}" data-parents="{{parents}}" data-children="{{children}}"
+                            data-x="{{x}}" data-y="{{y}}" data-tier="{{tier}}" data-icon="{{storedicon}}" data-color="{{colorhex}}"
+                            data-xp="{{xppoints}}" data-rule="{{rule}}" data-rulemin="{{rulemin}}" data-name="{{name}}" data-total="{{total}}"
+                            {{#hascolor}}style="--st-accent: {{colorhex}};"{{/hascolor}}>
+                            <span class="st-node-head">
+                                {{#editing}}<i class="icon fa fa-grip-vertical m-0 st-grip" aria-hidden="true"></i>{{/editing}}
+                                <i class="icon fa {{icon}} m-0" aria-hidden="true" data-region="st-node-icon"></i>
+                                <span class="st-node-name" data-region="st-node-name">{{name}}</span>
+                                {{#ismastered}}<i class="icon fa fa-circle-check m-0 st-node-done" aria-hidden="true"></i>{{/ismastered}}
+                            </span>
+                            <span class="st-node-body">
+                                <span class="st-node-row">
+                                    <span class="st-pill st-pill-state"><i class="icon fa {{stateicon}} m-0" aria-hidden="true"></i> {{statelabel}}</span>
+                                    {{#hasxp}}<span class="st-pill st-pill-xp" data-region="st-node-xp">{{#str}} xpplus, format_skilltree, {{xppoints}} {{/str}}</span>{{/hasxp}}
+                                </span>
+                                {{#islocked}}{{#requiresnames}}
+                                <span class="st-node-row"><span class="st-pill st-pill-requires">{{#str}} requiresshort, format_skilltree, {{requiresnames}} {{/str}}</span></span>
+                                {{/requiresnames}}{{/islocked}}
+                                {{^islocked}}{{#hastotal}}
+                                <span class="st-node-row">
+                                    <span class="st-bar"><span style="width: {{percent}}%"></span></span>
+                                    <span class="st-node-percent">{{percent}}%</span>
+                                </span>
+                                {{/hastotal}}{{/islocked}}
+                                <span class="st-node-row st-muted">
+                                    <i class="icon fa fa-list-check m-0" aria-hidden="true"></i>
+                                    {{#editing}}{{#str}} activitieslinked, format_skilltree, {{total}} {{/str}}{{/editing}}
+                                    {{^editing}}{{#str}} activitiesdone, format_skilltree, { "done": {{done}}, "total": {{total}} } {{/str}}{{/editing}}
+                                </span>
+                            </span>
+                            <span class="visually-hidden">, {{statelabel}}</span>
+                        </button>
+                        {{#editing}}
+                        <button type="button" class="st-port st-port-in" data-action="st-port-in" data-sectionid="{{sectionid}}"
+                            title="{{#str}} portin, format_skilltree, {{name}} {{/str}}"><span class="visually-hidden">{{#str}} portin, format_skilltree, {{name}} {{/str}}</span></button>
+                        <button type="button" class="st-port st-port-out" data-action="st-port-out" data-sectionid="{{sectionid}}"
+                            title="{{#str}} portout, format_skilltree, {{name}} {{/str}}"><span class="visually-hidden">{{#str}} portout, format_skilltree, {{name}} {{/str}}</span></button>
+                        {{/editing}}
+                    </li>
+                    {{/nodes}}
+                </ol>
+            </div>
+        </div>
+
+        <div class="st-canvas-tools" role="toolbar" aria-label="{{#str}} zoomcontrols, format_skilltree {{/str}}">
+            <span class="st-zoomlevel" data-region="st-zoomlevel" aria-live="off">100%</span>
+            <button type="button" class="st-tool" data-action="st-zoom-in" title="{{#str}} zoomin, format_skilltree {{/str}}">
+                <i class="icon fa fa-plus m-0" aria-hidden="true"></i><span class="visually-hidden">{{#str}} zoomin, format_skilltree {{/str}}</span>
+            </button>
+            <button type="button" class="st-tool" data-action="st-zoom-out" title="{{#str}} zoomout, format_skilltree {{/str}}">
+                <i class="icon fa fa-minus m-0" aria-hidden="true"></i><span class="visually-hidden">{{#str}} zoomout, format_skilltree {{/str}}</span>
+            </button>
+            <button type="button" class="st-tool st-tool-text" data-action="st-fit">{{#str}} fit, format_skilltree {{/str}}</button>
+            {{^editing}}{{#hasnext}}{{#next}}
+            <button type="button" class="st-tool st-tool-text" data-action="st-jump" data-sectionid="{{sectionid}}">
+                <i class="icon fa fa-location-arrow m-0" aria-hidden="true"></i> {{#str}} jumpnext, format_skilltree {{/str}}
+            </button>
+            {{/next}}{{/hasnext}}{{/editing}}
+        </div>
+        <div class="st-canvas-search">
+            <i class="icon fa fa-magnifying-glass m-0" aria-hidden="true"></i>
+            <input type="search" class="st-search" data-region="st-search" placeholder="{{#str}} searchskills, format_skilltree {{/str}}" aria-label="{{#str}} searchskills, format_skilltree {{/str}}">
+        </div>
+        {{#minimap}}
+        <div class="st-minimap" data-region="st-minimap" aria-hidden="true">
+            <svg width="{{width}}" height="{{height}}" viewBox="0 0 {{width}} {{height}}" focusable="false">
+                {{#boxes}}<rect class="st-mini-{{state}}" x="{{x}}" y="{{y}}" width="{{w}}" height="{{h}}" rx="2"></rect>{{/boxes}}
+                <rect class="st-minimap-view" data-region="st-minimap-view" x="0" y="0" width="{{width}}" height="{{height}}"></rect>
+            </svg>
+        </div>
+        {{/minimap}}
+        <div class="st-canvas-hint st-muted">
+            {{#editing}}<i class="icon fa fa-table-cells m-0" aria-hidden="true"></i> {{#str}} gridsnap, format_skilltree {{/str}}{{/editing}}
+            {{^editing}}{{#str}} hint_map, format_skilltree {{/str}}{{/editing}}
+        </div>
+
+        <aside class="st-panel st-drawer" data-region="st-drawer" role="dialog" aria-modal="false" aria-labelledby="st-{{uniqid}}-drawer-title" tabindex="-1" hidden>
+            <div class="st-panel-header">
+                <h4 class="h6 mb-0" id="st-{{uniqid}}-drawer-title">
+                    <i class="icon fa fa-window-maximize m-0" aria-hidden="true"></i> {{#str}} skilldetails, format_skilltree {{/str}}
+                </h4>
+                <button type="button" class="btn-close" data-action="st-close" aria-label="{{#str}} closebuttontitle {{/str}}"></button>
+            </div>
+            <div class="st-panel-body" data-region="st-drawer-body"></div>
+        </aside>
+
+        {{#editing}}{{#editor}}
+        <aside class="st-panel st-inspector" data-region="st-inspector" aria-labelledby="st-{{uniqid}}-inspector-title" hidden>
+            <div class="st-panel-header">
+                <h4 class="h6 mb-0" id="st-{{uniqid}}-inspector-title">{{#str}} inspector, format_skilltree {{/str}}</h4>
+                <button type="button" class="btn-close" data-action="st-inspector-close" aria-label="{{#str}} closebuttontitle {{/str}}"></button>
+            </div>
+            <div class="st-panel-sub st-muted small">{{#str}} editingskill, format_skilltree {{/str}} <strong data-region="st-inspector-name"></strong></div>
+            <div class="st-panel-body">
+                <h5 class="st-section-title">{{#str}} skillinfo, format_skilltree {{/str}}</h5>
+                <label class="st-field">
+                    <span>{{#str}} skillnamefield, format_skilltree {{/str}}</span>
+                    <input type="text" class="form-control form-control-sm" maxlength="255" data-field="name">
+                </label>
+                <div class="st-field">
+                    <span>{{#str}} linkedsection, format_skilltree {{/str}}</span>
+                    <span class="st-readonly" data-region="st-inspector-section"></span>
+                </div>
+                <div class="st-field-pair">
+                    <label class="st-field">
+                        <span>{{#str}} xppoints, format_skilltree {{/str}}</span>
+                        <input type="number" class="form-control form-control-sm" min="0" max="10000" step="5" data-field="xp">
+                    </label>
+                    <label class="st-field">
+                        <span>{{#str}} nodetier, format_skilltree {{/str}}</span>
+                        <select class="form-select form-select-sm" data-field="tier">
+                            {{#tiers}}<option value="{{value}}">{{label}}</option>{{/tiers}}
+                        </select>
+                    </label>
+                </div>
+                <div class="st-field-pair">
+                    <label class="st-field">
+                        <span>{{#str}} masteryrule, format_skilltree {{/str}}</span>
+                        <select class="form-select form-select-sm" data-field="rule">
+                            <option value="completion">{{#str}} masteryrule_completion, format_skilltree {{/str}}</option>
+                            <option value="grade">{{#str}} masteryrule_grade, format_skilltree {{/str}}</option>
+                        </select>
+                    </label>
+                    <label class="st-field" data-region="st-rulemin">
+                        <span>{{#str}} masteryrule_min, format_skilltree {{/str}}</span>
+                        <input type="number" class="form-control form-control-sm" min="0" max="100" step="5" data-field="rulemin">
+                    </label>
+                </div>
+
+                <h5 class="st-section-title">{{#str}} prerequisitelogic, format_skilltree {{/str}}</h5>
+                <label class="st-field">
+                    <span>{{#str}} unlockcondition, format_skilltree {{/str}}</span>
+                    <select class="form-select form-select-sm" data-field="condition">
+                        <option value="and">{{#str}} unlockcondition_and, format_skilltree {{/str}}</option>
+                        <option value="or">{{#str}} unlockcondition_or, format_skilltree {{/str}}</option>
+                    </select>
+                </label>
+                <ul class="st-chips" data-region="st-links-in" aria-label="{{#str}} prerequisites, format_skilltree {{/str}}"></ul>
+                <div class="st-addlink">
+                    <select class="form-select form-select-sm" data-region="st-add-from" aria-label="{{#str}} addprerequisite, format_skilltree {{/str}}"></select>
+                    <select class="form-select form-select-sm" data-region="st-add-type" aria-label="{{#str}} linktype, format_skilltree {{/str}}">
+                        <option value="required">{{#str}} linkrequired, format_skilltree {{/str}}</option>
+                        <option value="recommended">{{#str}} edgetype_recommended, format_skilltree {{/str}}</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="st-add-link">
+                        <i class="icon fa fa-plus m-0" aria-hidden="true"></i> {{#str}} addprerequisite, format_skilltree {{/str}}
+                    </button>
+                </div>
+                <div class="form-check form-switch st-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="st-{{uniqid}}-sync" data-field="sync" {{#syncdefault}}checked{{/syncdefault}}>
+                    <label class="form-check-label" for="st-{{uniqid}}-sync">
+                        {{#str}} syncavailability_short, format_skilltree {{/str}}
+                        <small class="st-muted d-block">{{#str}} syncavailability_hint, format_skilltree {{/str}}</small>
+                    </label>
+                </div>
+                <p class="st-muted small mb-0" data-region="st-unlocks"></p>
+
+                <h5 class="st-section-title">{{#str}} appearance, format_skilltree {{/str}}</h5>
+                <div class="st-field">
+                    <span id="st-{{uniqid}}-colour">{{#str}} colour, format_skilltree {{/str}}</span>
+                    <div class="st-swatches" role="radiogroup" aria-labelledby="st-{{uniqid}}-colour">
+                        <button type="button" class="st-swatch st-swatch-default" role="radio" aria-checked="false" data-color="" title="{{#str}} colour_default, format_skilltree {{/str}}">
+                            <span class="visually-hidden">{{#str}} colour_default, format_skilltree {{/str}}</span>
+                        </button>
+                        {{#colours}}
+                        <button type="button" class="st-swatch" role="radio" aria-checked="false" data-color="{{value}}" style="--st-swatch: {{value}};" title="{{label}}">
+                            <span class="visually-hidden">{{label}}</span>
+                        </button>
+                        {{/colours}}
+                    </div>
+                </div>
+                <label class="st-field">
+                    <span>{{#str}} icon, format_skilltree {{/str}}</span>
+                    <select class="form-select form-select-sm" data-field="icon">
+                        <option value="">{{#str}} icon_default, format_skilltree {{/str}}</option>
+                        {{#icons}}<option value="{{value}}">{{label}}</option>{{/icons}}
+                    </select>
+                </label>
+            </div>
+            <div class="st-panel-footer">
+                <button type="button" class="btn btn-sm btn-primary" data-action="st-inspector-close">{{#str}} done, format_skilltree {{/str}}</button>
+                <a class="btn btn-sm btn-outline-secondary" data-region="st-inspector-open" href="#">{{#str}} opensection, format_skilltree {{/str}}</a>
+            </div>
+        </aside>
+        {{/editor}}{{/editing}}
+    </div>
+
+    <div class="st-list" data-region="st-list" {{#ismap}}hidden{{/ismap}}>
+        <ol class="st-outline" aria-label="{{#str}} skilloutline, format_skilltree {{/str}}">
+            {{#nodes}}
+            <li class="st-outline-item st-depth-{{depth}}" id="st-{{uniqid}}-skill-{{sectionid}}" data-region="st-outline-item" data-sectionid="{{sectionid}}">
+                {{> format_skilltree/node_drawer }}
+            </li>
+            {{/nodes}}
+        </ol>
+    </div>
+    {{/hasnodes}}
+    {{^hasnodes}}
+    <div class="st-empty">
+        <i class="icon fa fa-diagram-project m-0" aria-hidden="true"></i>
+        <p class="mb-0">{{#canedit}}{{#str}} emptymap_editor, format_skilltree {{/str}}{{/canedit}}{{^canedit}}{{#str}} emptymap, format_skilltree {{/str}}{{/canedit}}</p>
+    </div>
+    {{/hasnodes}}
+</section>
+{{#js}}
+{{#editing}}
+require(['format_skilltree/skilltree_editor'], function(editor) {
+    editor.init('st-{{uniqid}}');
+});
+{{/editing}}
+{{^editing}}
+require(['format_skilltree/skilltree_viewer'], function(viewer) {
+    viewer.init('st-{{uniqid}}');
+});
+{{/editing}}
+{{/js}}
