@@ -403,6 +403,7 @@ class manager {
         global $DB;
         $DB->delete_records('format_skilltree_edges', ['courseid' => $courseid]);
         $DB->delete_records('format_skilltree_nodes', ['courseid' => $courseid]);
+        awards::delete_course_awards($courseid);
         self::purge_cache($courseid);
     }
 }

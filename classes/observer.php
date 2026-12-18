@@ -64,4 +64,24 @@ class observer {
         }
         manager::resync($courseid);
     }
+
+    /**
+     * Awards tiers the learner has newly mastered after a completion or grade change.
+     *
+     * Handles course_module_completion_updated and user_graded.
+     *
+     * @param base $event The event.
+     */
+    public static function progress_changed(base $event): void {
+        global $DB;
+        $courseid = (int) $event->courseid;
+        $userid = (int) $event->relateduserid;
+        if (!$courseid || !$userid || $courseid === SITEID) {
+            return;
+        }
+        $course = $DB->get_record('course', ['id' => $courseid]);
+        if ($course && $course->format === 'skilltree') {
+            awards::check_user($course, $userid);
+        }
+    }
 }

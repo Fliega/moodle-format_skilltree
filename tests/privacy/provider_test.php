@@ -26,6 +26,9 @@
 namespace format_skilltree\privacy;
 
 use core_privacy\local\metadata\collection;
+use core_privacy\local\request\approved_contextlist;
+use core_privacy\local\request\approved_userlist;
+use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 
 /**
@@ -44,8 +47,9 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      */
     public function test_get_metadata(): void {
         $items = provider::get_metadata(new collection('format_skilltree'))->get_collection();
-        $this->assertCount(1, $items);
+        $this->assertCount(2, $items);
         $this->assertSame(provider::PREFERENCE_VIEW, $items[0]->get_name());
+        $this->assertSame('format_skilltree_awards', $items[1]->get_name());
     }
 
     /**
@@ -61,5 +65,50 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::export_user_preferences((int) $user->id);
         $prefs = writer::with_context(\context_system::instance())->get_user_preferences('format_skilltree');
         $this->assertSame('list', $prefs->{provider::PREFERENCE_VIEW}->value);
+    }
+
+    /**
+     * Earned tiers are found, exported and deleted per user and per course.
+     */
+    public function test_awards(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'skilltree']);
+        $context = \context_course::instance($course->id);
+        $anna = $generator->create_user();
+        $ben = $generator->create_user();
+        foreach ([[$anna, 'foundation'], [$anna, 'core'], [$ben, 'foundation']] as [$user, $tier]) {
+            $DB->insert_record('format_skilltree_awards', (object) [
+                'courseid' => $course->id,
+                'userid' => $user->id,
+                'tier' => $tier,
+                'timeawarded' => time(),
+            ]);
+        }
+
+        $contexts = provider::get_contexts_for_userid((int) $anna->id)->get_contextids();
+        $this->assertEquals([$context->id], $contexts);
+        $userlist = new userlist($context, 'format_skilltree');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([(int) $anna->id, (int) $ben->id], array_map('intval', $userlist->get_userids()));
+
+        provider::export_user_data(new approved_contextlist($anna, 'format_skilltree', [$context->id]));
+        $data = writer::with_context($context)->get_data([
+            get_string('pluginname', 'format_skilltree'),
+            get_string('privacy:path:awards', 'format_skilltree'),
+        ]);
+        $this->assertCount(2, $data->tiers);
+
+        provider::delete_data_for_users(new approved_userlist($context, 'format_skilltree', [(int) $ben->id]));
+        $this->assertFalse($DB->record_exists('format_skilltree_awards', ['userid' => $ben->id]));
+        provider::delete_data_for_user(new approved_contextlist($anna, 'format_skilltree', [$context->id]));
+        $this->assertFalse($DB->record_exists('format_skilltree_awards', ['userid' => $anna->id]));
+
+        $DB->insert_record('format_skilltree_awards', (object) [
+            'courseid' => $course->id, 'userid' => $ben->id, 'tier' => 'core', 'timeawarded' => time(),
+        ]);
+        provider::delete_data_for_all_users_in_context($context);
+        $this->assertFalse($DB->record_exists('format_skilltree_awards', ['courseid' => $course->id]));
     }
 }

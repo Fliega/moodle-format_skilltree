@@ -582,7 +582,39 @@ class skillmap {
             'percent' => $total ? (int) floor(100 * $mastered / $total) : 0,
             'xp' => array_sum(array_column($nodes, 'xp')),
             'xptotal' => array_sum(array_column($nodes, 'xppoints')),
+            'tiers' => $this->tiers($nodes),
+            'hastiers' => count(array_unique(array_column($nodes, 'tier'))) > 1,
         ];
+    }
+
+    /**
+     * Tier achievements: a tier is earned when every skill of the tier is mastered.
+     *
+     * @param array $nodes Exported nodes.
+     * @return array[] One entry per tier used on the map, in tier order.
+     */
+    protected function tiers(array $nodes): array {
+        $result = [];
+        foreach (manager::TIERS as $tier) {
+            $members = array_filter($nodes, fn(array $node): bool => $node['tier'] === $tier && !$node['hidden']);
+            if (!$members) {
+                continue;
+            }
+            $mastered = count(array_filter($members, fn(array $node): bool => $node['ismastered']));
+            $label = get_string('tier_' . $tier, 'format_skilltree');
+            $result[] = [
+                'tier' => $tier,
+                'label' => $label,
+                'icon' => self::TIER_ICONS[$tier],
+                'earned' => $mastered === count($members),
+                'description' => get_string('tierprogress', 'format_skilltree', (object) [
+                    'tier' => $label,
+                    'done' => $mastered,
+                    'total' => count($members),
+                ]),
+            ];
+        }
+        return $result;
     }
 
     /**

@@ -1168,3 +1168,44 @@
 .format-skilltree .st-download {
     margin-top: 1rem;
 }
+
+/* Tier achievements. */
+.format-skilltree .st-medals {
+    display: inline-flex;
+    gap: .25rem;
+    vertical-align: middle;
+}
+
+.format-skilltree .st-medal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px dashed var(--st-border);
+    border-radius: 50%;
+    color: var(--st-muted);
+    font-size: .8125rem;
+}
+
+.format-skilltree .st-medal.is-earned {
+    border: 0;
+    background: var(--st-medal, #b45309);
+    color: var(--st-on-colour);
+}
+
+.format-skilltree .st-medal-foundation {
+    --st-medal: #15803d;
+}
+
+.format-skilltree .st-medal-core {
+    --st-medal: #1d4ed8;
+}
+
+.format-skilltree .st-medal-elective {
+    --st-medal: #7e22ce;
+}
+
+.format-skilltree .st-medal-capstone {
+    --st-medal: #b45309;
+}

@@ -33,6 +33,12 @@ Teachers turn on edit mode to arrange the map above the usual sections. Drag ski
 2. In Moodle, go to *Site administration > Plugins > Install plugins* and upload the zip, or extract it to `course/format/skilltree` (`public/course/format/skilltree` on Moodle 5.1 and later).
 3. Visit *Site administration > Notifications* to finish the installation.
 
+## Tier achievements and badges
+
+Every skill belongs to a tier: foundation, core, elective or capstone. A learner masters a tier when every visible skill of that tier is mastered. The status strip above the map shows each tier as a medal, filled once it is mastered, and the learner progress overview lists the tiers each learner has mastered.
+
+When a learner masters a tier, the format records it once, logs the event `\format_skilltree\event\tier_mastered` and issues the course badge linked to that tier. Link badges under *Course settings > Course format > Badge for the ... tier*. The list shows the course's own badges; only active badges are issued, and a learner never receives the same badge twice. Learners who mastered the tier before you linked the badge receive it from an ad hoc task shortly afterwards. The badge fields appear when course badges are enabled on the site.
+
 ## Learner progress overview
 
 Teachers open **Learner progress** from the skill map or from the course *More* menu. The page shows:
@@ -55,7 +61,7 @@ Site defaults are under *Site administration > Plugins > Course formats > Skill 
 | Pin the course hub | Shows section 0 as a banner above the map instead of as a skill. |
 | Enforce prerequisites as access restrictions | Copies prerequisite links into the section access restrictions. |
 
-The site setting *Days before a learner counts as stuck* (default 14) applies to the learner progress overview.
+The site setting *Days before a learner counts as stuck* (default 14) applies to the learner progress overview. Each tier also has a *Badge for the ... tier* setting, described above.
 
 ## Capabilities
 
@@ -84,11 +90,11 @@ Skills and links are part of every course backup, with or without user data. On 
 
 ## Privacy
 
-Skill and link records describe the course, not people. The only personal data is each user's preferred view (map or list), which is included in privacy exports.
+Skill and link records describe the course, not people. The format stores two kinds of personal data: each user's preferred view (map or list), and the tiers each learner has mastered with the time they were mastered. Both are included in privacy exports, and mastered tiers are deleted on privacy requests. Mastered tiers are not part of course backups; in a restored course they are recorded again as learners progress, and tier badges need to be linked again.
 
 ## Testing
 
-PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output, the learner progress overview and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, saving the map in the editor and the learner progress overview. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
+PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output, the learner progress overview, tier achievements with badges, privacy and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, saving the map in the editor and the learner progress overview. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
 
 ## Contributing and support
 
@@ -96,7 +102,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](
 
 ## Roadmap
 
-* Badges for mastered tiers
 * Skill map templates to start new courses from
 * A Report Builder source for skill progress
 

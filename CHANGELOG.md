@@ -2,6 +2,13 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 1.2.0-beta
+
+* Tier achievements: learners master a tier when every skill of it is mastered. The status strip shows a medal per tier and the learner progress overview and its download list the mastered tiers.
+* A course badge can be linked to each tier in the course settings. It is issued when a learner masters the tier, and to earlier learners through the ad hoc task `\format_skilltree\task\issue_tier_badges`.
+* New event `\format_skilltree\event\tier_mastered`, table `format_skilltree_awards` and privacy support for mastered tiers.
+* Tier badge links that point to another course are cleared on restore.
+
 ## 1.1.0-beta
 
 * Learner progress overview for teachers: totals, the skill where most stuck learners are working, a progress bar per skill with the learners working on it, and a learner table with status, skills mastered, XP, current skills and last progress. Filters by status and group, paging, and downloads in every enabled data format with spreadsheet formulas neutralised.

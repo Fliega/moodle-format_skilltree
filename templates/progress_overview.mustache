@@ -57,7 +57,8 @@
         "learners": [
             {"fullname": "Lena Hoffmann", "profileurl": "https://example.com/user/view.php?id=5&course=2", "mastered": 2,
              "total": 6, "percent": 33, "xp": 40, "current": "Loops and iteration", "hascurrent": true,
-             "lastprogress": "2 December 2026", "status": "stuck", "statuslabel": "Stuck"}
+             "lastprogress": "2 December 2026", "status": "stuck", "statuslabel": "Stuck",
+             "tiers": [{"tier": "foundation", "label": "Foundation", "icon": "fa-layer-group"}], "hastiers": true}
         ],
         "paging": "", "download": ""
     }
@@ -148,6 +149,7 @@
                         <th scope="col">{{#str}} progress_mastered, format_skilltree {{/str}}</th>
                         <th scope="col" class="text-end">{{#str}} progress_xp, format_skilltree {{/str}}</th>
                         <th scope="col">{{#str}} progress_current, format_skilltree {{/str}}</th>
+                        <th scope="col">{{#str}} tierachievements, format_skilltree {{/str}}</th>
                         <th scope="col">{{#str}} progress_lastprogress, format_skilltree {{/str}}</th>
                     </tr>
                 </thead>
@@ -166,6 +168,10 @@
                         </td>
                         <td class="text-end">{{xp}}</td>
                         <td>{{#hascurrent}}{{current}}{{/hascurrent}}{{^hascurrent}}<span class="st-muted">-</span>{{/hascurrent}}</td>
+                        <td>
+                            {{#hastiers}}<span class="st-medals">{{#tiers}}<span class="st-medal st-medal-{{tier}} is-earned" title="{{label}}"><i class="icon fa {{icon}} m-0" aria-hidden="true"></i><span class="visually-hidden">{{label}}</span></span>{{/tiers}}</span>{{/hastiers}}
+                            {{^hastiers}}<span class="st-muted">-</span>{{/hastiers}}
+                        </td>
                         <td>{{lastprogress}}</td>
                     </tr>
                     {{/learners}}

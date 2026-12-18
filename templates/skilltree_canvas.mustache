@@ -62,7 +62,14 @@
             }
         ],
         "minimap": {"width": 160, "height": 113, "boxes": [{"x": 13, "y": 13, "w": 55, "h": 33, "state": "mastered"}]},
-        "summary": {"mastered": 1, "total": 2, "percent": 50, "xp": 20, "xptotal": 20},
+        "summary": {"mastered": 1, "total": 2, "percent": 50, "xp": 20, "xptotal": 20, "hastiers": true,
+            "tiers": [
+                {"tier": "foundation", "label": "Foundation", "icon": "fa-layer-group", "earned": true,
+                 "description": "Foundation: 1 of 1 skills mastered"},
+                {"tier": "core", "label": "Core", "icon": "fa-circle-nodes", "earned": false,
+                 "description": "Core: 0 of 1 skills mastered"}
+            ]
+        },
         "hasnext": false, "next": null,
         "hasissues": false, "issues": [],
         "editor": null, "progressurl": null
@@ -122,6 +129,19 @@
         </span>
         <span class="st-strip-item"><span class="st-muted">{{#str}} completedskills, format_skilltree {{/str}}</span> <strong>{{#str}} countof, format_skilltree, { "done": {{mastered}}, "total": {{total}} } {{/str}}</strong></span>
         {{#xptotal}}<span class="st-strip-item"><span class="st-muted">{{#str}} points, format_skilltree {{/str}}</span> <strong>{{#str}} xp, format_skilltree, {{xp}} {{/str}}</strong></span>{{/xptotal}}
+        {{#hastiers}}
+        <span class="st-strip-item">
+            <span class="st-muted" id="st-{{uniqid}}-tiers">{{#str}} tierachievements, format_skilltree {{/str}}</span>
+            <span class="st-medals" role="list" aria-labelledby="st-{{uniqid}}-tiers">
+                {{#tiers}}
+                <span class="st-medal st-medal-{{tier}}{{#earned}} is-earned{{/earned}}" role="listitem" title="{{description}}">
+                    <i class="icon fa {{icon}} m-0" aria-hidden="true"></i>
+                    <span class="visually-hidden">{{description}}</span>
+                </span>
+                {{/tiers}}
+            </span>
+        </span>
+        {{/hastiers}}
         {{#hasnext}}{{#next}}
         <span class="st-strip-item st-strip-next">
             <span class="st-muted">{{#str}} nextrecommended, format_skilltree {{/str}}</span>

@@ -200,6 +200,9 @@ class format_skilltree extends core_courseformat\base {
                 'type' => PARAM_BOOL,
             ],
         ];
+        foreach (\format_skilltree\manager::TIERS as $tier) {
+            $options[\format_skilltree\awards::badge_option($tier)] = ['default' => 0, 'type' => PARAM_INT];
+        }
         if (!$foreditform) {
             return $options;
         }
@@ -213,13 +216,16 @@ class format_skilltree extends core_courseformat\base {
         ];
         $result = [];
         foreach ($options as $name => $option) {
+            if (!isset($edit[$name])) {
+                continue;
+            }
             $result[$name] = $option + $edit[$name] + [
                 'label' => new lang_string($name, 'format_skilltree'),
                 'help' => $name,
                 'help_component' => 'format_skilltree',
             ];
         }
-        return $result;
+        return $result + $this->badge_format_options($options);
     }
 
     /**
@@ -250,6 +256,7 @@ class format_skilltree extends core_courseformat\base {
      */
     public function update_course_format_options($data, $oldcourse = null) {
         $data = (array) $data;
+        $before = $this->get_courseid() ? $this->get_format_options() : [];
         if ($oldcourse !== null) {
             $oldcourse = (array) $oldcourse;
             foreach (array_keys($this->course_format_options()) as $key) {
@@ -262,7 +269,59 @@ class format_skilltree extends core_courseformat\base {
         if ($oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree') {
             \format_skilltree\manager::import_from_availability((int) $this->get_courseid());
         }
+        $this->queue_badge_issuing($before);
         return $changed;
+    }
+
+    /**
+     * Course settings fields that link a course badge to each tier.
+     *
+     * The fields are hidden when course badges are disabled on the site.
+     *
+     * @param array $options Course format options with their defaults.
+     * @return array
+     */
+    protected function badge_format_options(array $options): array {
+        global $CFG;
+        $enabled = !empty($CFG->enablebadges) && !empty($CFG->badges_allowcoursebadges);
+        $choices = $enabled ? \format_skilltree\awards::badge_choices((int) $this->get_courseid()) : [];
+        $result = [];
+        foreach (\format_skilltree\manager::TIERS as $tier) {
+            $name = \format_skilltree\awards::badge_option($tier);
+            $tiername = new lang_string('tier_' . $tier, 'format_skilltree');
+            $result[$name] = $options[$name] + ($enabled ? [
+                'element_type' => 'select',
+                'element_attributes' => [$choices],
+                'label' => new lang_string('tierbadge', 'format_skilltree', $tiername),
+                'help' => 'tierbadge',
+                'help_component' => 'format_skilltree',
+            ] : [
+                'element_type' => 'hidden',
+                'label' => new lang_string('tierbadge', 'format_skilltree', $tiername),
+            ]);
+        }
+        return $result;
+    }
+
+    /**
+     * Queues issuing a tier badge to learners who earned the tier before the badge was linked.
+     *
+     * @param array $before Course format options before the update.
+     */
+    protected function queue_badge_issuing(array $before): void {
+        $courseid = (int) $this->get_courseid();
+        if (!$courseid) {
+            return;
+        }
+        $after = $this->get_format_options();
+        foreach (\format_skilltree\manager::TIERS as $tier) {
+            $name = \format_skilltree\awards::badge_option($tier);
+            if (!empty($after[$name]) && (int) $after[$name] !== (int) ($before[$name] ?? 0)) {
+                $task = new \format_skilltree\task\issue_tier_badges();
+                $task->set_custom_data(['courseid' => $courseid, 'tier' => $tier]);
+                \core\task\manager::queue_adhoc_task($task, true);
+            }
+        }
     }
 
     /**
