@@ -181,6 +181,7 @@ class skillmap {
             'issues' => $issues,
             'hasissues' => !empty($issues),
             'editor' => $editing ? $this->editor_options($options) : null,
+            'progressurl' => $this->progress_url(),
         ];
     }
 
@@ -454,6 +455,19 @@ class skillmap {
             ];
         }
         return $result;
+    }
+
+    /**
+     * Link to the learner progress overview, for users who may see it.
+     *
+     * @return string|null
+     */
+    protected function progress_url(): ?string {
+        $context = context_course::instance($this->course->id);
+        if (!has_capability('format/skilltree:viewprogress', $context)) {
+            return null;
+        }
+        return (new \moodle_url('/course/format/skilltree/progress.php', ['id' => $this->course->id]))->out(false);
     }
 
     /**

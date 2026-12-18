@@ -2,6 +2,12 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 1.1.0-beta
+
+* Learner progress overview for teachers: totals, the skill where most stuck learners are working, a progress bar per skill with the learners working on it, and a learner table with status, skills mastered, XP, current skills and last progress. Filters by status and group, paging, and downloads in every enabled data format with spreadsheet formulas neutralised.
+* New capability `format/skilltree:viewprogress`, a link in the course navigation and on the skill map, the event `\format_skilltree\event\progress_viewed` and the site setting for the number of days before a learner counts as stuck.
+* Skill states for many learners are computed in bulk from completion and grade records.
+
 ## 1.0.0-beta
 
 * Behat scenarios for the skill drawer, the map and list toggle with its saved preference, and saving skills and links in the map editor.

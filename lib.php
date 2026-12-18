@@ -321,3 +321,24 @@ function format_skilltree_inplace_editable($itemtype, $itemid, $newvalue) {
     );
     return course_get_format($section->course)->inplace_editable_update_section_name($section, $itemtype, $newvalue);
 }
+
+/**
+ * Adds the learner progress overview to the course navigation of skill tree courses.
+ *
+ * @param navigation_node $navigation Course administration node.
+ * @param stdClass $course Course record.
+ * @param context $context Course context.
+ */
+function format_skilltree_extend_navigation_course(navigation_node $navigation, stdClass $course, context $context): void {
+    if ($course->format !== 'skilltree' || !has_capability('format/skilltree:viewprogress', $context)) {
+        return;
+    }
+    $navigation->add(
+        get_string('progressoverview', 'format_skilltree'),
+        new moodle_url('/course/format/skilltree/progress.php', ['id' => $course->id]),
+        navigation_node::TYPE_SETTING,
+        null,
+        'format_skilltree_progress',
+        new pix_icon('i/report', '')
+    );
+}

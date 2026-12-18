@@ -65,7 +65,7 @@
         "summary": {"mastered": 1, "total": 2, "percent": 50, "xp": 20, "xptotal": 20},
         "hasnext": false, "next": null,
         "hasissues": false, "issues": [],
-        "editor": null
+        "editor": null, "progressurl": null
     }
 }}
 <section class="st-root st-mode-{{treemode}}{{#editing}} st-editing{{/editing}}" id="st-{{uniqid}}" data-region="skilltree"
@@ -81,6 +81,11 @@
             <span class="st-muted small">{{treemodelabel}}</span>
         </div>
         <div class="st-head-actions">
+            {{#progressurl}}
+            <a class="btn btn-sm btn-outline-secondary" href="{{progressurl}}">
+                <i class="icon fa fa-chart-column m-0" aria-hidden="true"></i> {{#str}} progressoverview, format_skilltree {{/str}}
+            </a>
+            {{/progressurl}}
             {{^editing}}{{#hasnodes}}
             <div class="st-segmented" role="group" aria-label="{{#str}} chooseview, format_skilltree {{/str}}">
                 <button type="button" class="st-segment" data-action="st-view" data-view="map" aria-pressed="{{#ismap}}true{{/ismap}}{{^ismap}}false{{/ismap}}">

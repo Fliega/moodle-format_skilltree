@@ -89,7 +89,20 @@ jobs:
           echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
 
       - name: Install moodle-plugin-ci
-        run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
+        # Retries only when cloning Moodle failed, before anything was installed.
+        run: |
+          for attempt in 1 2 3; do
+            if moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1; then
+              exit 0
+            fi
+            if [ -f moodle/version.php ]; then
+              exit 1
+            fi
+            echo "Cloning Moodle failed (attempt ${attempt}), retrying in 20 seconds."
+            rm -rf moodle moodledata
+            sleep 20
+          done
+          exit 1
         env:
           DB: ${{ matrix.database }}
           MOODLE_BRANCH: ${{ matrix.moodle-branch }}
