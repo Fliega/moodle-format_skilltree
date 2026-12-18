@@ -11,6 +11,8 @@ All notable changes to `format_skilltree` are listed here. Versions follow seman
 * Map editor in edit mode: drag skills on a 20 pixel grid (or move them with the arrow keys), link skills with their ports or from the inspector, choose the unlock condition, enforcement, tier, XP, mastery rule, accent colour and icon, rename skills, auto-layout in any of the four layouts and save. Loops are refused while editing.
 * Light and dark colour modes through the Bootstrap colour tokens; reduced motion is respected.
 * Skills tab in the Moodle App with the skills in prerequisite order, their state and what they still need.
+* Wider skill cards (200 pixels) and more room between layout columns (260 pixels).
+* README screenshots of the student map and the teacher editor.
 
 ## 0.3.0
 

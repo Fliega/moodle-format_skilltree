@@ -8,6 +8,12 @@
 
 The plugin is in alpha and is being built in stages. The current release provides the course format, its settings, the prerequisite engine, the sync with Moodle access restrictions, the skill map for students, the map editor for teachers and a Skills tab in the Moodle App.
 
+## Screenshots
+
+![Student view: skill map with the skill drawer open](docs/screenshots/student-skill-map.png)
+
+![Teacher view: map editor with the skill inspector](docs/screenshots/teacher-map-editor.png)
+
 ## Using the skill map
 
 Students see a status strip with their overall mastery, completed skills, XP and the next recommended skill, followed by the map. Drag the background to move around, use the zoom buttons or Ctrl and the mouse wheel, search for a skill, or select **Fit to screen** and **Next skill**. Selecting a skill opens its details: summary, prerequisites, activities with their completion, and what it unlocks. **Structured list** shows the same skills as an outline; the choice is remembered.

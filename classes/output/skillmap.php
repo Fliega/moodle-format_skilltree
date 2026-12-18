@@ -52,7 +52,7 @@ require_once($CFG->libdir . '/completionlib.php');
  */
 class skillmap {
     /** @var int Width of a node card in pixels. */
-    public const NODE_WIDTH = 176;
+    public const NODE_WIDTH = 200;
 
     /** @var int Height of a node card in pixels. */
     public const NODE_HEIGHT = 104;

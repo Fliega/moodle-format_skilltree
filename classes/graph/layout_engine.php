@@ -37,7 +37,7 @@ namespace format_skilltree\graph;
  */
 class layout_engine {
     /** @var int Horizontal distance between neighbouring nodes. */
-    public const SPACING_X = 220;
+    public const SPACING_X = 260;
 
     /** @var int Vertical distance between neighbouring nodes. */
     public const SPACING_Y = 160;

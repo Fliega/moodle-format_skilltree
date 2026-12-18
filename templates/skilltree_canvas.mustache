@@ -25,7 +25,7 @@
     {
         "uniqid": "abc123",
         "courseid": 2, "treemode": "tracks", "treemodelabel": "Specialisation tracks", "editing": false, "canedit": false,
-        "ismap": true, "islist": false, "width": 512, "height": 360, "nodewidth": 176, "nodeheight": 104,
+        "ismap": true, "islist": false, "width": 512, "height": 360, "nodewidth": 200, "nodeheight": 104,
         "hasnodes": true,
         "nodes": [
             {
@@ -284,19 +284,17 @@
                         </select>
                     </label>
                 </div>
-                <div class="st-field-pair">
-                    <label class="st-field">
-                        <span>{{#str}} masteryrule, format_skilltree {{/str}}</span>
-                        <select class="form-select form-select-sm" data-field="rule">
-                            <option value="completion">{{#str}} masteryrule_completion, format_skilltree {{/str}}</option>
-                            <option value="grade">{{#str}} masteryrule_grade, format_skilltree {{/str}}</option>
-                        </select>
-                    </label>
-                    <label class="st-field" data-region="st-rulemin">
-                        <span>{{#str}} masteryrule_min, format_skilltree {{/str}}</span>
-                        <input type="number" class="form-control form-control-sm" min="0" max="100" step="5" data-field="rulemin">
-                    </label>
-                </div>
+                <label class="st-field">
+                    <span>{{#str}} masteryrule, format_skilltree {{/str}}</span>
+                    <select class="form-select form-select-sm" data-field="rule">
+                        <option value="completion">{{#str}} masteryrule_completion, format_skilltree {{/str}}</option>
+                        <option value="grade">{{#str}} masteryrule_grade, format_skilltree {{/str}}</option>
+                    </select>
+                </label>
+                <label class="st-field" data-region="st-rulemin">
+                    <span>{{#str}} masteryrule_min, format_skilltree {{/str}}</span>
+                    <input type="number" class="form-control form-control-sm" min="0" max="100" step="5" data-field="rulemin">
+                </label>
 
                 <h5 class="st-section-title">{{#str}} prerequisitelogic, format_skilltree {{/str}}</h5>
                 <label class="st-field">
