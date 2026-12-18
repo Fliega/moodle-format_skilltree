@@ -158,43 +158,69 @@ class availability_sync {
     /**
      * Removes the previous block from an availability JSON string and adds the new one.
      *
+     * The string is returned unchanged when there is nothing to remove or add.
+     *
      * @param string|null $json Current availability JSON.
      * @param stdClass|null $previous Block the format wrote last time.
      * @param stdClass|null $block Block to add.
      * @return string|null New availability JSON, null for no restriction.
      */
     public static function merge(?string $json, ?stdClass $previous, ?stdClass $block): ?string {
-        $root = ($json === null || $json === '') ? null : json_decode($json);
-        $changed = $block !== null;
-        if ($root !== null && $previous !== null && $root->op === tree::OP_AND) {
-            $needle = json_encode($previous);
-            foreach ($root->c as $i => $child) {
-                if (json_encode($child) === $needle) {
-                    array_splice($root->c, $i, 1);
-                    array_splice($root->showc, $i, 1);
-                    $changed = true;
-                    break;
-                }
-            }
-            if (!$root->c) {
-                $root = null;
-            }
-        }
-        if (!$changed) {
-            return ($json === null || $json === '') ? null : $json;
+        $json = ($json === null || $json === '') ? null : $json;
+        $root = $json === null ? null : json_decode($json);
+        $removed = $previous !== null && self::remove_block($root, $previous);
+        if (!$removed && $block === null) {
+            return $json;
         }
         if ($block !== null) {
-            if ($root === null) {
-                $root = (object) ['op' => tree::OP_AND, 'c' => [], 'showc' => []];
-            } else if ($root->op !== tree::OP_AND) {
-                $show = $root->show ?? true;
-                unset($root->show);
-                $root = (object) ['op' => tree::OP_AND, 'c' => [$root], 'showc' => [$show]];
-            }
-            $root->c[] = $block;
-            $root->showc[] = true;
+            $root = self::add_block($root, $block);
         }
         return $root === null ? null : json_encode($root);
+    }
+
+    /**
+     * Removes a block from the top level of an "and" root.
+     *
+     * @param stdClass|null $root Decoded root, set to null when it ends up empty.
+     * @param stdClass $block Block to remove.
+     * @return bool Whether the block was found.
+     */
+    protected static function remove_block(?stdClass &$root, stdClass $block): bool {
+        if ($root === null || $root->op !== tree::OP_AND) {
+            return false;
+        }
+        $needle = json_encode($block);
+        foreach ($root->c as $i => $child) {
+            if (json_encode($child) === $needle) {
+                array_splice($root->c, $i, 1);
+                array_splice($root->showc, $i, 1);
+                if (!$root->c) {
+                    $root = null;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Adds a block to a root, wrapping the root in an "and" when it is not one.
+     *
+     * @param stdClass|null $root Decoded root.
+     * @param stdClass $block Block to add.
+     * @return stdClass New root.
+     */
+    protected static function add_block(?stdClass $root, stdClass $block): stdClass {
+        if ($root === null) {
+            $root = (object) ['op' => tree::OP_AND, 'c' => [], 'showc' => []];
+        } else if ($root->op !== tree::OP_AND) {
+            $show = $root->show ?? true;
+            unset($root->show);
+            $root = (object) ['op' => tree::OP_AND, 'c' => [$root], 'showc' => [$show]];
+        }
+        $root->c[] = $block;
+        $root->showc[] = true;
+        return $root;
     }
 
     /**

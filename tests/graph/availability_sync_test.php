@@ -134,7 +134,8 @@ final class availability_sync_test extends \advanced_testcase {
         $this->assertEquals([$block], $root->c);
         $this->assertSame([true], $root->showc);
         new tree($root);
-        $options = course_get_format($this->course)->get_format_options($this->sections[3]);
+        $section = get_fast_modinfo($this->course->id)->get_section_info(3);
+        $options = course_get_format($this->course)->get_format_options($section);
         $this->assertSame(json_encode($block), $options[availability_sync::OPTION]);
         $this->assertNull($this->availability(2));
     }
@@ -183,7 +184,8 @@ final class availability_sync_test extends \advanced_testcase {
         $this->assertSame('&', $root->op);
         $this->assertCount(1, $root->c);
         $this->assertSame('|', $root->c[0]->op);
-        $this->assertSame('', course_get_format($this->course)->get_format_options($this->sections[3])[availability_sync::OPTION]);
+        $section = get_fast_modinfo($this->course->id)->get_section_info(3);
+        $this->assertSame('', course_get_format($this->course)->get_format_options($section)[availability_sync::OPTION]);
     }
 
     /**
