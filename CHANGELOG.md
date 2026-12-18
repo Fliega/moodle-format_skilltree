@@ -2,6 +2,11 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 0.3.0
+
+* Web services `format_skilltree_get_graph` (skills, links, the user's progress and, for editors, linter findings; also available to the Moodle app), `format_skilltree_save_graph` and `format_skilltree_auto_layout` (layout preview, nothing saved).
+* Backup and restore of skills and links, including course duplication and import. Links and synced restrictions follow the restored sections and activities.
+
 ## 0.2.0
 
 * Graph engine: cycle detection, topological order, a linter (unknown sections, self links, duplicates, loops, unlinked skills) and automatic layout for all four map layouts.

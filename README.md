@@ -42,13 +42,24 @@ Site defaults are under *Site administration > Plugins > Course formats > Skill 
 
 When "Enforce prerequisites as access restrictions" is on for a link, the format adds the matching completion conditions to the section's access restrictions, so Moodle enforces them everywhere. Restrictions you add yourself are kept. Switching an existing course to this format reads its completion restrictions and draws them as links.
 
+## Web services
+
+| Function | Who | What it does |
+| :--- | :--- | :--- |
+| `format_skilltree_get_graph` | Anyone who can open the course (also in the Moodle app) | Skills, links and the user's progress on each skill. Editors also get the linter's findings. |
+| `format_skilltree_save_graph` | `format/skilltree:managegraph` | Saves positions and styles and replaces the links. Loops are refused. |
+| `format_skilltree_auto_layout` | `format/skilltree:managegraph` | Proposes positions for a layout mode without saving them. |
+
+## Backup and restore
+
+Skills and links are part of every course backup, with or without user data. On restore, duplication and import they are linked to the restored sections, and synced restrictions to the restored activities.
+
 ## Privacy
 
 Skill and link records describe the course, not people. The only personal data is each user's preferred view (map or list), which is included in privacy exports.
 
 ## Roadmap
 
-* Web services for the map editor, backup and restore
 * Interactive map for students, drag-and-drop editor for teachers, dark mode and keyboard navigation
 * Moodle app support, automated tests and screenshots
 
