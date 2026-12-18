@@ -36,4 +36,15 @@ $capabilities = [
         ],
         'clonepermissionsfrom' => 'moodle/course:update',
     ],
+    'format/skilltree:viewprogress' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'teacher' => CAP_ALLOW,
+            'editingteacher' => CAP_ALLOW,
+            'manager' => CAP_ALLOW,
+        ],
+        'clonepermissionsfrom' => 'report/progress:view',
+    ],
 ];

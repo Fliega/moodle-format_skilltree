@@ -2,6 +2,12 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 1.1.0-beta
+
+* New capability `format/skilltree:viewprogress`, given to teachers, editing teachers and managers. Review custom roles that should see learner progress.
+* New site setting `format_skilltree/stuckdays` (default 14).
+* New API `\format_skilltree\graph\progress::get_states_for_users()` returns the states of many learners at once.
+
 ## 1.0.0-beta
 
 * Requires Moodle 4.5 or later (2024100700) and PHP 8.1 or later; tested up to Moodle 5.3 and the main branch.

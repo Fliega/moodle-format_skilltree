@@ -156,13 +156,8 @@ class progress {
      * @return float|null Null when nothing in the section is graded for the learner.
      */
     public static function grade_percent(stdClass $course, course_modinfo $modinfo, int $sectionid, int $userid): ?float {
-        $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
         $percents = [];
-        foreach ($section ? ($modinfo->get_sections()[$section->section] ?? []) : [] as $cmid) {
-            $cm = $modinfo->get_cm($cmid);
-            if (!empty($cm->deletioninprogress)) {
-                continue;
-            }
+        foreach (self::section_cms($modinfo, $sectionid) as $cm) {
             $grades = grade_get_grades($course->id, 'mod', $cm->modname, $cm->instance, $userid);
             foreach ($grades->items ?? [] as $item) {
                 $grade = $item->grades[$userid]->grade ?? null;
@@ -173,6 +168,209 @@ class progress {
             }
         }
         return $percents ? array_sum($percents) / count($percents) : null;
+    }
+
+    /**
+     * Course modules of a section that are not being deleted.
+     *
+     * @param course_modinfo $modinfo Course module info.
+     * @param int $sectionid Section id.
+     * @return \cm_info[]
+     */
+    protected static function section_cms(course_modinfo $modinfo, int $sectionid): array {
+        $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
+        $result = [];
+        foreach ($section ? ($modinfo->get_sections()[$section->section] ?? []) : [] as $cmid) {
+            $cm = $modinfo->get_cm($cmid);
+            if (empty($cm->deletioninprogress)) {
+                $result[] = $cm;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * States of all nodes for many learners at once, for the teacher overview.
+     *
+     * Completion and grades are read in bulk. A section counts as open when it is visible and its
+     * prerequisites are met; other access restrictions set by teachers are not evaluated here.
+     *
+     * @param stdClass $course Course record.
+     * @param int[] $userids Learner ids.
+     * @param stdClass[] $nodes Node records keyed by section id.
+     * @param stdClass[] $edges Edge records.
+     * @return array<int, array<int, array>> Per user id, the same entries as get_states().
+     */
+    public static function get_states_for_users(stdClass $course, array $userids, array $nodes, array $edges): array {
+        $modinfo = get_fast_modinfo($course);
+        $completion = new completion_info($course);
+        $sections = [];
+        $cmids = [];
+        foreach ($modinfo->get_section_info_all() as $section) {
+            $sectionid = (int) $section->id;
+            $cms = $completion->is_enabled() ? availability_sync::tracked_cms($modinfo, $sectionid) : [];
+            $sections[$sectionid] = [
+                'cms' => array_map(fn($cm): int => (int) $cm->id, $cms),
+                'rule' => self::decode_rule($nodes[$sectionid]->masteryrule ?? null),
+                'xp' => (int) ($nodes[$sectionid]->xppoints ?? 0),
+                'open' => (bool) $section->visible,
+            ];
+            $cmids = array_merge($cmids, $sections[$sectionid]['cms']);
+        }
+        $completed = self::bulk_completions($cmids, $userids);
+        $grades = self::bulk_grades($course, $modinfo, $sections, $userids);
+        $result = [];
+        foreach ($userids as $userid) {
+            $info = [];
+            foreach ($sections as $sectionid => $section) {
+                $info[$sectionid] = self::measure_bulk($section, $completed[$userid] ?? [], $grades[$userid][$sectionid] ?? null);
+            }
+            foreach ($info as $sectionid => $item) {
+                $missing = self::missing_prerequisites($sectionid, $edges, $info);
+                $info[$sectionid]['missing'] = $missing;
+                $info[$sectionid]['state'] = self::state($item, $missing);
+                unset($info[$sectionid]['open']);
+            }
+            $result[(int) $userid] = $info;
+        }
+        return $result;
+    }
+
+    /**
+     * Measures one section for one learner from bulk data.
+     *
+     * @param array $section Section data: cms, rule, xp and open.
+     * @param array $completed Completed course module ids of the learner, as keys.
+     * @param float|null $grade Average grade percentage in the section, null when ungraded.
+     * @return array
+     */
+    protected static function measure_bulk(array $section, array $completed, ?float $grade): array {
+        $total = count($section['cms']);
+        $done = count(array_filter($section['cms'], fn(int $cmid): bool => isset($completed[$cmid])));
+        if ($section['rule']['type'] === 'grade') {
+            $mastered = $grade !== null && $grade >= $section['rule']['min'];
+        } else {
+            $mastered = $total > 0 && $done === $total;
+        }
+        return [
+            'done' => $done,
+            'total' => $total,
+            'percent' => $total ? (int) floor(100 * $done / $total) : 0,
+            'mastered' => $mastered,
+            'met' => $mastered || ($section['rule']['type'] === 'completion' && $total === 0),
+            'xp' => $mastered ? $section['xp'] : 0,
+            'open' => $section['open'],
+        ];
+    }
+
+    /**
+     * Completed course modules per learner.
+     *
+     * @param int[] $cmids Course module ids.
+     * @param int[] $userids Learner ids.
+     * @return array<int, array<int, bool>> Per user id, completed course module ids as keys.
+     */
+    protected static function bulk_completions(array $cmids, array $userids): array {
+        global $DB;
+        $result = [];
+        if (!$cmids || !$userids) {
+            return $result;
+        }
+        [$cmsql, $cmparams] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED, 'cm');
+        foreach (array_chunk($userids, 1000) as $chunk) {
+            [$usql, $uparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'u');
+            $params = $cmparams + $uparams + ['complete' => COMPLETION_COMPLETE, 'pass' => COMPLETION_COMPLETE_PASS];
+            $rs = $DB->get_recordset_select(
+                'course_modules_completion',
+                "coursemoduleid {$cmsql} AND userid {$usql} AND completionstate IN (:complete, :pass)",
+                $params,
+                '',
+                'id, userid, coursemoduleid'
+            );
+            foreach ($rs as $row) {
+                $result[(int) $row->userid][(int) $row->coursemoduleid] = true;
+            }
+            $rs->close();
+        }
+        return $result;
+    }
+
+    /**
+     * Average grade percentage per learner and section, for sections with a grade mastery rule.
+     *
+     * @param stdClass $course Course record.
+     * @param course_modinfo $modinfo Course module info.
+     * @param array $sections Section data keyed by section id.
+     * @param int[] $userids Learner ids.
+     * @return array<int, array<int, float>> Per user id and section id.
+     */
+    protected static function bulk_grades(stdClass $course, course_modinfo $modinfo, array $sections, array $userids): array {
+        global $DB;
+        $items = self::grade_items_by_section($course, $modinfo, $sections);
+        if (!$items || !$userids) {
+            return [];
+        }
+        $percents = [];
+        [$isql, $iparams] = $DB->get_in_or_equal(array_keys($items), SQL_PARAMS_NAMED, 'gi');
+        foreach (array_chunk($userids, 1000) as $chunk) {
+            [$usql, $uparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'u');
+            $rs = $DB->get_recordset_select(
+                'grade_grades',
+                "itemid {$isql} AND userid {$usql} AND finalgrade IS NOT NULL",
+                $iparams + $uparams,
+                '',
+                'id, itemid, userid, finalgrade'
+            );
+            foreach ($rs as $row) {
+                [$sectionid, $min, $range] = $items[(int) $row->itemid];
+                $percents[(int) $row->userid][$sectionid][] = 100 * ((float) $row->finalgrade - $min) / $range;
+            }
+            $rs->close();
+        }
+        return array_map(
+            fn(array $persection): array => array_map(fn(array $list): float => array_sum($list) / count($list), $persection),
+            $percents
+        );
+    }
+
+    /**
+     * Grade items of the activities in sections with a grade mastery rule.
+     *
+     * @param stdClass $course Course record.
+     * @param course_modinfo $modinfo Course module info.
+     * @param array $sections Section data keyed by section id.
+     * @return array<int, array> Per grade item id: section id, minimum grade and grade range.
+     */
+    protected static function grade_items_by_section(stdClass $course, course_modinfo $modinfo, array $sections): array {
+        global $DB;
+        $instances = [];
+        foreach ($sections as $sectionid => $section) {
+            if ($section['rule']['type'] !== 'grade') {
+                continue;
+            }
+            foreach (self::section_cms($modinfo, $sectionid) as $cm) {
+                $instances[$cm->modname . ':' . $cm->instance] = $sectionid;
+            }
+        }
+        if (!$instances) {
+            return [];
+        }
+        $items = [];
+        $rs = $DB->get_recordset(
+            'grade_items',
+            ['courseid' => $course->id, 'itemtype' => 'mod'],
+            '',
+            'id, itemmodule, iteminstance, grademin, grademax'
+        );
+        foreach ($rs as $item) {
+            $key = $item->itemmodule . ':' . $item->iteminstance;
+            $range = (float) $item->grademax - (float) $item->grademin;
+            if (isset($instances[$key]) && $range > 0) {
+                $items[(int) $item->id] = [$instances[$key], (float) $item->grademin, $range];
+            }
+        }
+        $rs->close();
+        return $items;
     }
 
     /**

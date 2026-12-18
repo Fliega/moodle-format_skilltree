@@ -9,7 +9,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-.format-skilltree .st-root {
+.format-skilltree .st-root,
+.format-skilltree .st-progress {
     --st-surface: var(--bs-body-bg, Canvas);
     --st-text: var(--bs-body-color, CanvasText);
     --st-muted: var(--bs-secondary-color, #6c757d);
@@ -945,4 +946,225 @@
         transition: none;
         animation: none;
     }
+}
+
+/* Learner progress overview. */
+.format-skilltree .st-progress .st-muted {
+    color: var(--st-muted);
+}
+
+.format-skilltree .st-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+
+.format-skilltree .st-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding: .875rem 1rem;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius);
+    background: var(--st-surface);
+    box-shadow: var(--st-shadow);
+}
+
+.format-skilltree .st-kpi-label {
+    color: var(--st-muted);
+    font-size: .8125rem;
+}
+
+.format-skilltree .st-kpi-value {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.format-skilltree .st-kpi-stuck .st-kpi-value {
+    color: var(--bs-danger-text-emphasis, #b02a37);
+}
+
+.format-skilltree .st-callout {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem .875rem;
+    margin-bottom: .75rem;
+    border: 1px solid var(--bs-warning-border-subtle, #ffe69c);
+    border-radius: var(--st-radius);
+    background: var(--st-warning-tint);
+}
+
+.format-skilltree .st-progress-block {
+    margin-top: 1.5rem;
+}
+
+.format-skilltree .st-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: .75rem;
+    font-size: .8125rem;
+}
+
+.format-skilltree .st-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.format-skilltree .st-swatch {
+    display: inline-block;
+    width: .75rem;
+    height: .75rem;
+    border-radius: .1875rem;
+}
+
+.format-skilltree .st-skillrows {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.format-skilltree .st-skillrow {
+    padding: .75rem 1rem;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius);
+    background: var(--st-surface);
+}
+
+.format-skilltree .st-skillrow-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+
+.format-skilltree .st-skillrow-name {
+    font-weight: 600;
+}
+
+.format-skilltree .st-stack {
+    display: flex;
+    overflow: hidden;
+    height: 1.5rem;
+    border-radius: .375rem;
+    background: var(--st-tint);
+}
+
+.format-skilltree .st-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    color: var(--st-on-colour);
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.format-skilltree .st-seg-mastered {
+    background: #15803d;
+}
+
+.format-skilltree .st-seg-in_progress {
+    background: var(--st-progress);
+}
+
+.format-skilltree .st-seg-available {
+    background: var(--st-available);
+}
+
+.format-skilltree .st-seg-locked {
+    background: var(--st-locked);
+}
+
+.format-skilltree .st-who {
+    margin-top: .5rem;
+    font-size: .875rem;
+}
+
+.format-skilltree .st-who summary {
+    color: var(--st-focus);
+    cursor: pointer;
+}
+
+.format-skilltree .st-who summary:focus-visible {
+    outline: 2px solid var(--st-focus);
+    outline-offset: 2px;
+}
+
+.format-skilltree .st-who-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    margin: .5rem 0 0;
+}
+
+.format-skilltree .st-filters {
+    gap: .25rem;
+    margin-bottom: .75rem;
+}
+
+.format-skilltree .st-filter-count {
+    background: var(--st-tint);
+    color: inherit;
+}
+
+.format-skilltree .st-filters .active .st-filter-count {
+    background: rgba(255, 255, 255, .25);
+}
+
+.format-skilltree .st-learners th[scope="row"] {
+    font-weight: 600;
+}
+
+.format-skilltree .st-status {
+    display: inline-block;
+    padding: .125rem .5rem;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.format-skilltree .st-status-completed {
+    background: var(--bs-success-bg-subtle, #d1e7dd);
+    color: var(--bs-success-text-emphasis, #0a3622);
+}
+
+.format-skilltree .st-status-ontrack {
+    background: var(--bs-primary-bg-subtle, #cfe2ff);
+    color: var(--bs-primary-text-emphasis, #052c65);
+}
+
+.format-skilltree .st-status-stuck {
+    background: var(--bs-danger-bg-subtle, #f8d7da);
+    color: var(--bs-danger-text-emphasis, #58151c);
+}
+
+.format-skilltree .st-status-notstarted {
+    background: var(--bs-secondary-bg-subtle, #e2e3e5);
+    color: var(--bs-secondary-text-emphasis, #2b2f32);
+}
+
+.format-skilltree .st-mini {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 8rem;
+}
+
+.format-skilltree .st-mini .progress {
+    flex: 1;
+    height: .5rem;
+}
+
+.format-skilltree .st-mini .progress-bar {
+    background: var(--st-mastered);
+}
+
+.format-skilltree .st-download {
+    margin-top: 1rem;
 }

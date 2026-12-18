@@ -1,0 +1,180 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_skilltree/progress_overview
+
+    Learner progress overview: summary, progress per skill and per learner.
+
+    Context variables required for this template:
+    * summary - Totals for the course or group.
+    * legend - Skill states with their labels.
+    * skills - Skills in prerequisite order with state counts and the learners working on them.
+    * filters - Status filter pills.
+    * learners - Learners on the current page.
+    * paging - Rendered paging bar.
+    * download - Rendered download selector.
+
+    Example context (json):
+    {
+        "courseid": 2, "courseurl": "https://example.com/course/view.php?id=2", "stuckdays": 14,
+        "summary": {"learners": 24, "average": 46, "stuck": 3, "completed": 2, "notstarted": 4,
+            "hasbottleneck": true, "bottleneck": {"name": "Loops and iteration", "count": 2}
+        },
+        "hasskills": true,
+        "legend": [{"state": "mastered", "label": "Mastered"}, {"state": "in_progress", "label": "In progress"},
+            {"state": "available", "label": "Available"}, {"state": "locked", "label": "Locked"}],
+        "skills": [
+            {"sectionid": 11, "name": "Variables and types", "tierlabel": "Foundation", "hidden": false,
+             "segments": [
+                {"state": "mastered", "label": "Mastered", "count": 18, "percent": 75, "hascount": true},
+                {"state": "in_progress", "label": "In progress", "count": 4, "percent": 16.67, "hascount": true},
+                {"state": "available", "label": "Available", "count": 2, "percent": 8.33, "hascount": true},
+                {"state": "locked", "label": "Locked", "count": 0, "percent": 0, "hascount": false}
+             ],
+             "mastered": 18, "working": 6, "stuck": 1, "hasstuck": true,
+             "names": [{"name": "Lena Hoffmann", "isstuck": true}, {"name": "James Carter", "isstuck": false}],
+             "hasnames": true, "morenames": 4, "hasmorenames": true}
+        ],
+        "filters": [
+            {"label": "All", "count": 24, "url": "https://example.com/course/format/skilltree/progress.php?id=2", "active": true},
+            {"label": "Stuck", "count": 3, "url": "https://example.com/course/format/skilltree/progress.php?id=2&status=stuck", "active": false}
+        ],
+        "haslearners": true,
+        "learners": [
+            {"fullname": "Lena Hoffmann", "profileurl": "https://example.com/user/view.php?id=5&course=2", "mastered": 2,
+             "total": 6, "percent": 33, "xp": 40, "current": "Loops and iteration", "hascurrent": true,
+             "lastprogress": "2 December 2026", "status": "stuck", "statuslabel": "Stuck"}
+        ],
+        "paging": "", "download": ""
+    }
+}}
+<div class="st-progress" data-region="st-progress">
+    <div class="st-kpis">
+        <div class="st-kpi">
+            <span class="st-kpi-label">{{#str}} progress_learners, format_skilltree {{/str}}</span>
+            <span class="st-kpi-value">{{summary.learners}}</span>
+        </div>
+        <div class="st-kpi">
+            <span class="st-kpi-label">{{#str}} progress_average, format_skilltree {{/str}}</span>
+            <span class="st-kpi-value">{{summary.average}}%</span>
+        </div>
+        <div class="st-kpi st-kpi-stuck">
+            <span class="st-kpi-label">{{#str}} progress_stuck, format_skilltree {{/str}}</span>
+            <span class="st-kpi-value">{{summary.stuck}}</span>
+        </div>
+        <div class="st-kpi">
+            <span class="st-kpi-label">{{#str}} progress_completed, format_skilltree {{/str}}</span>
+            <span class="st-kpi-value">{{summary.completed}}</span>
+        </div>
+    </div>
+    {{#summary.hasbottleneck}}
+    <div class="st-callout" role="status">
+        <i class="icon fa fa-triangle-exclamation m-0" aria-hidden="true"></i>
+        <span>{{#str}} progress_bottleneck, format_skilltree {{/str}} <strong>{{summary.bottleneck.name}}</strong>
+        ({{#str}} progress_stuckhere, format_skilltree, {{summary.bottleneck.count}} {{/str}})</span>
+    </div>
+    {{/summary.hasbottleneck}}
+    <p class="st-muted small">{{#str}} progress_stuckhelp, format_skilltree, {{stuckdays}} {{/str}}</p>
+
+    <section class="st-progress-block" aria-labelledby="st-progress-skills">
+        <h3 class="h5" id="st-progress-skills">{{#str}} progress_perskill, format_skilltree {{/str}}</h3>
+        <p class="st-muted small">{{#str}} progress_skillhelp, format_skilltree {{/str}}</p>
+        {{#hasskills}}
+        <ul class="st-legend list-unstyled" aria-hidden="true">
+            {{#legend}}<li><span class="st-swatch st-seg-{{state}}"></span>{{label}}</li>{{/legend}}
+        </ul>
+        <ol class="st-skillrows list-unstyled">
+            {{#skills}}
+            <li class="st-skillrow" data-region="st-skillrow" data-sectionid="{{sectionid}}">
+                <div class="st-skillrow-head">
+                    <span class="st-skillrow-name">{{name}}</span>
+                    <span class="badge text-bg-secondary">{{tierlabel}}</span>
+                    {{#hidden}}<span class="badge text-bg-warning">{{#str}} hidden, core {{/str}}</span>{{/hidden}}
+                    {{#hasstuck}}<span class="badge text-bg-danger">{{#str}} progress_stuckhere, format_skilltree, {{stuck}} {{/str}}</span>{{/hasstuck}}
+                </div>
+                <div class="st-stack" role="img" aria-label="{{name}}: {{#segments}}{{label}} {{count}}. {{/segments}}">
+                    {{#segments}}{{#hascount}}<span class="st-seg st-seg-{{state}}" style="width: {{percent}}%;">{{count}}</span>{{/hascount}}{{/segments}}
+                </div>
+                {{#hasnames}}
+                <details class="st-who">
+                    <summary>{{#str}} progress_whoworking, format_skilltree {{/str}} ({{working}})</summary>
+                    <ul class="st-who-list list-unstyled">
+                        {{#names}}<li>{{name}}{{#isstuck}} <span class="badge text-bg-danger">{{#str}} status_stuck, format_skilltree {{/str}}</span>{{/isstuck}}</li>{{/names}}
+                        {{#hasmorenames}}<li class="st-muted">{{#str}} progress_morenames, format_skilltree, {{morenames}} {{/str}}</li>{{/hasmorenames}}
+                    </ul>
+                </details>
+                {{/hasnames}}
+            </li>
+            {{/skills}}
+        </ol>
+        {{/hasskills}}
+        {{^hasskills}}<p>{{#str}} progress_noskills, format_skilltree {{/str}}</p>{{/hasskills}}
+    </section>
+
+    <section class="st-progress-block" aria-labelledby="st-progress-learners">
+        <h3 class="h5" id="st-progress-learners">{{#str}} progress_perlearner, format_skilltree {{/str}}</h3>
+        <nav aria-label="{{#str}} progress_status, format_skilltree {{/str}}">
+            <ul class="nav nav-pills st-filters">
+                {{#filters}}
+                <li class="nav-item">
+                    <a class="nav-link{{#active}} active{{/active}}" href="{{url}}"{{#active}} aria-current="page"{{/active}}>
+                        {{label}} <span class="badge rounded-pill st-filter-count">{{count}}</span>
+                    </a>
+                </li>
+                {{/filters}}
+            </ul>
+        </nav>
+        {{#haslearners}}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle st-learners" data-region="st-learners">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} progress_learner, format_skilltree {{/str}}</th>
+                        <th scope="col">{{#str}} progress_status, format_skilltree {{/str}}</th>
+                        <th scope="col">{{#str}} progress_mastered, format_skilltree {{/str}}</th>
+                        <th scope="col" class="text-end">{{#str}} progress_xp, format_skilltree {{/str}}</th>
+                        <th scope="col">{{#str}} progress_current, format_skilltree {{/str}}</th>
+                        <th scope="col">{{#str}} progress_lastprogress, format_skilltree {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#learners}}
+                    <tr>
+                        <th scope="row"><a href="{{profileurl}}">{{fullname}}</a></th>
+                        <td><span class="st-status st-status-{{status}}">{{statuslabel}}</span></td>
+                        <td>
+                            <div class="st-mini">
+                                <div class="progress" role="progressbar" aria-label="{{fullname}}" aria-valuenow="{{percent}}" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="progress-bar" style="width: {{percent}}%;"></div>
+                                </div>
+                                <span>{{mastered}}/{{total}}</span>
+                            </div>
+                        </td>
+                        <td class="text-end">{{xp}}</td>
+                        <td>{{#hascurrent}}{{current}}{{/hascurrent}}{{^hascurrent}}<span class="st-muted">-</span>{{/hascurrent}}</td>
+                        <td>{{lastprogress}}</td>
+                    </tr>
+                    {{/learners}}
+                </tbody>
+            </table>
+        </div>
+        {{{paging}}}
+        {{/haslearners}}
+        {{^haslearners}}<p>{{#str}} progress_nolearners, format_skilltree {{/str}}</p>{{/haslearners}}
+        <div class="st-download">{{{download}}}</div>
+    </section>
+</div>

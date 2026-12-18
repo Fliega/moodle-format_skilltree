@@ -14,6 +14,8 @@ The plugin is in beta. It provides the course format, its settings, the prerequi
 
 ![Teacher view: map editor with the skill inspector](docs/screenshots/teacher-map-editor.png)
 
+![Teacher view: learner progress overview](docs/screenshots/learner-progress.png)
+
 ## Using the skill map
 
 Students see a status strip with their overall mastery, completed skills, XP and the next recommended skill, followed by the map. Drag the background to move around, use the zoom buttons or Ctrl and the mouse wheel, search for a skill, or select **Fit to screen** and **Next skill**. Selecting a skill opens its details: summary, prerequisites, activities with their completion, and what it unlocks. **Structured list** shows the same skills as an outline; the choice is remembered.
@@ -31,6 +33,17 @@ Teachers turn on edit mode to arrange the map above the usual sections. Drag ski
 2. In Moodle, go to *Site administration > Plugins > Install plugins* and upload the zip, or extract it to `course/format/skilltree` (`public/course/format/skilltree` on Moodle 5.1 and later).
 3. Visit *Site administration > Notifications* to finish the installation.
 
+## Learner progress overview
+
+Teachers open **Learner progress** from the skill map or from the course *More* menu. The page shows:
+
+* the number of learners, the average mastery, how many learners are stuck and how many have mastered every skill;
+* the skill where most stuck learners are working, so you know where to step in first;
+* one bar per skill with the learners who have mastered it, are working on it, can start it or are still locked out, and the names of those working on it;
+* a table of learners with their status, skills mastered, XP, current skills and last progress, filtered by status and by group, with a download in any enabled data format.
+
+A learner is stuck after starting but completing nothing for 14 days. Administrators can change the number of days in the plugin settings. The overview reads completion and grades in bulk, so it stays quick in large courses. It evaluates prerequisites and section visibility; other access restrictions apply on the course page as usual.
+
 ## Configuration
 
 Site defaults are under *Site administration > Plugins > Course formats > Skill tree*. Teachers can change each one in the course settings:
@@ -42,9 +55,12 @@ Site defaults are under *Site administration > Plugins > Course formats > Skill 
 | Pin the course hub | Shows section 0 as a banner above the map instead of as a skill. |
 | Enforce prerequisites as access restrictions | Copies prerequisite links into the section access restrictions. |
 
+The site setting *Days before a learner counts as stuck* (default 14) applies to the learner progress overview.
+
 ## Capabilities
 
 * `format/skilltree:managegraph`: arrange the skill tree and its prerequisite links (editing teachers and managers by default).
+* `format/skilltree:viewprogress`: view the learner progress overview (teachers, editing teachers and managers by default).
 
 ## How prerequisites work
 
@@ -72,7 +88,7 @@ Skill and link records describe the course, not people. The only personal data i
 
 ## Testing
 
-PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, and saving the map in the editor. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
+PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output, the learner progress overview and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, saving the map in the editor and the learner progress overview. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
 
 ## Contributing and support
 
@@ -81,8 +97,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](
 ## Roadmap
 
 * Badges for mastered tiers
-* A teacher progress overview per skill, showing who is stuck where
 * Skill map templates to start new courses from
+* A Report Builder source for skill progress
 
 ## License
 

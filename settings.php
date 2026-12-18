@@ -63,4 +63,12 @@ if ($ADMIN->fulltree) {
         new lang_string('settings:syncavailability_desc', 'format_skilltree'),
         1
     ));
+
+    $settings->add(new admin_setting_configtext(
+        'format_skilltree/stuckdays',
+        new lang_string('stuckdays', 'format_skilltree'),
+        new lang_string('stuckdays_desc', 'format_skilltree'),
+        14,
+        PARAM_INT
+    ));
 }
