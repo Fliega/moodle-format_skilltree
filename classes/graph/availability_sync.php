@@ -1,0 +1,296 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Mirrors skill tree prerequisites into Moodle section access restrictions.
+ *
+ * @package    format_skilltree
+ * @author     Fliega
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace format_skilltree\graph;
+
+use core_availability\tree;
+use course_modinfo;
+use section_info;
+use stdClass;
+
+/**
+ * Two-way bridge between prerequisite links and the section "availability" JSON.
+ *
+ * For a link A to B, section B gets a completion condition for every activity in A that tracks completion.
+ * The conditions the format adds are kept as one nested block, and a copy of that block is stored in the
+ * hidden section option 'skilltreesync'. On the next sync only that block is replaced, so restrictions
+ * added by the teacher stay untouched.
+ *
+ * @package    format_skilltree
+ * @author     Fliega
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class availability_sync {
+    /** @var string Section format option holding the block this format last wrote. */
+    public const OPTION = 'skilltreesync';
+
+    /**
+     * Completion conditions that mean "every tracked activity in the section is complete".
+     *
+     * @param course_modinfo $modinfo Course module info.
+     * @param int $sectionid Section id.
+     * @return stdClass|null A condition or nested tree, or null when the section tracks no activity.
+     */
+    public static function mastery_condition(course_modinfo $modinfo, int $sectionid): ?stdClass {
+        $conditions = [];
+        foreach (self::tracked_cms($modinfo, $sectionid) as $cm) {
+            $conditions[] = (object) ['type' => 'completion', 'cm' => (int) $cm->id, 'e' => COMPLETION_COMPLETE];
+        }
+        if (!$conditions) {
+            return null;
+        }
+        if (count($conditions) === 1) {
+            return $conditions[0];
+        }
+        return (object) ['op' => tree::OP_AND, 'c' => $conditions];
+    }
+
+    /**
+     * Activities of a section that track completion and are not being deleted.
+     *
+     * @param course_modinfo $modinfo Course module info.
+     * @param int $sectionid Section id.
+     * @return \cm_info[]
+     */
+    public static function tracked_cms(course_modinfo $modinfo, int $sectionid): array {
+        $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
+        if (!$section) {
+            return [];
+        }
+        $result = [];
+        foreach ($modinfo->get_sections()[$section->section] ?? [] as $cmid) {
+            $cm = $modinfo->get_cm($cmid);
+            if ($cm->completion != COMPLETION_TRACKING_NONE && empty($cm->deletioninprogress)) {
+                $result[] = $cm;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * The block of conditions that the format should own on a section.
+     *
+     * "and" links must all be met; of the "or" links one is enough. "recommended" links and links with
+     * syncavailability off add nothing. A prerequisite section without tracked activities is always met.
+     *
+     * @param course_modinfo $modinfo Course module info.
+     * @param int $sectionid Target section id.
+     * @param stdClass[] $edges All edges of the course.
+     * @return stdClass|null
+     */
+    public static function build_block(course_modinfo $modinfo, int $sectionid, array $edges): ?stdClass {
+        $all = [];
+        $any = [];
+        $anymet = false;
+        foreach ($edges as $edge) {
+            if ((int) $edge->tosectionid !== $sectionid || empty($edge->syncavailability) || $edge->edgetype === 'recommended') {
+                continue;
+            }
+            $condition = self::mastery_condition($modinfo, (int) $edge->fromsectionid);
+            if ($edge->edgetype === 'or') {
+                $anymet = $anymet || $condition === null;
+                $any[] = $condition;
+            } else if ($condition !== null) {
+                $all[] = $condition;
+            }
+        }
+        $any = array_values(array_filter($any));
+        if (!$anymet && count($any) === 1) {
+            $all[] = $any[0];
+        } else if (!$anymet && $any) {
+            $all[] = (object) ['op' => tree::OP_OR, 'c' => $any];
+        }
+        return $all ? (object) ['op' => tree::OP_AND, 'c' => $all] : null;
+    }
+
+    /**
+     * Replaces the format's block in one section's availability, keeping everything else.
+     *
+     * @param stdClass $course Course record.
+     * @param section_info $section Section.
+     * @param stdClass|null $block New block, or null to remove it.
+     * @return bool Whether the section changed.
+     */
+    public static function apply(stdClass $course, section_info $section, ?stdClass $block): bool {
+        $format = course_get_format($course);
+        $options = $format->get_format_options($section);
+        $previous = (string) ($options[self::OPTION] ?? '');
+        $newblock = $block === null ? '' : json_encode($block);
+        $current = $section->availability === null ? null : (string) $section->availability;
+        $updated = self::merge($current, $previous === '' ? null : json_decode($previous), $block);
+        if ($updated === $current && $newblock === $previous) {
+            return false;
+        }
+        if ($updated !== $current) {
+            if ($updated !== null) {
+                // Throws if the result is not a valid tree, so nothing invalid is stored.
+                new tree(json_decode($updated));
+            }
+            course_update_section($course, $section, ['availability' => $updated]);
+        }
+        $format->update_section_format_options(['id' => $section->id, self::OPTION => $newblock]);
+        return true;
+    }
+
+    /**
+     * Removes the previous block from an availability JSON string and adds the new one.
+     *
+     * The string is returned unchanged when there is nothing to remove or add.
+     *
+     * @param string|null $json Current availability JSON.
+     * @param stdClass|null $previous Block the format wrote last time.
+     * @param stdClass|null $block Block to add.
+     * @return string|null New availability JSON, null for no restriction.
+     */
+    public static function merge(?string $json, ?stdClass $previous, ?stdClass $block): ?string {
+        $json = ($json === null || $json === '') ? null : $json;
+        $root = $json === null ? null : json_decode($json);
+        $removed = $previous !== null && self::remove_block($root, $previous);
+        if (!$removed && $block === null) {
+            return $json;
+        }
+        if ($block !== null) {
+            $root = self::add_block($root, $block);
+        }
+        return $root === null ? null : json_encode($root);
+    }
+
+    /**
+     * Removes a block from the top level of an "and" root.
+     *
+     * @param stdClass|null $root Decoded root, set to null when it ends up empty.
+     * @param stdClass $block Block to remove.
+     * @return bool Whether the block was found.
+     */
+    protected static function remove_block(?stdClass &$root, stdClass $block): bool {
+        if ($root === null || $root->op !== tree::OP_AND) {
+            return false;
+        }
+        $needle = json_encode($block);
+        foreach ($root->c as $i => $child) {
+            if (json_encode($child) === $needle) {
+                array_splice($root->c, $i, 1);
+                array_splice($root->showc, $i, 1);
+                if (!$root->c) {
+                    $root = null;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Adds a block to a root, wrapping the root in an "and" when it is not one.
+     *
+     * @param stdClass|null $root Decoded root.
+     * @param stdClass $block Block to add.
+     * @return stdClass New root.
+     */
+    protected static function add_block(?stdClass $root, stdClass $block): stdClass {
+        if ($root === null) {
+            $root = (object) ['op' => tree::OP_AND, 'c' => [], 'showc' => []];
+        } else if ($root->op !== tree::OP_AND) {
+            $show = $root->show ?? true;
+            unset($root->show);
+            $root = (object) ['op' => tree::OP_AND, 'c' => [$root], 'showc' => [$show]];
+        }
+        $root->c[] = $block;
+        $root->showc[] = true;
+        return $root;
+    }
+
+    /**
+     * Updates every section of a course to match its edges.
+     *
+     * @param stdClass $course Course record.
+     * @param stdClass[] $edges All edges of the course.
+     * @return int Number of sections changed.
+     */
+    public static function sync_course(stdClass $course, array $edges): int {
+        $changed = 0;
+        $modinfo = get_fast_modinfo($course);
+        foreach ($modinfo->get_section_info_all() as $section) {
+            if (!$section->section) {
+                continue;
+            }
+            $block = self::build_block($modinfo, (int) $section->id, $edges);
+            if (self::apply($course, $section, $block)) {
+                $changed++;
+                $modinfo = get_fast_modinfo($course);
+            }
+        }
+        return $changed;
+    }
+
+    /**
+     * Reads prerequisite links from existing section restrictions.
+     *
+     * A completion condition on section B for an activity in another section A becomes a link A to B.
+     *
+     * @param stdClass $course Course record.
+     * @return array List of [fromsectionid, tosectionid] pairs.
+     */
+    public static function read_links(stdClass $course): array {
+        $modinfo = get_fast_modinfo($course);
+        $links = [];
+        foreach ($modinfo->get_section_info_all() as $section) {
+            if (!$section->section || empty($section->availability)) {
+                continue;
+            }
+            foreach (self::completion_cmids(json_decode($section->availability)) as $cmid) {
+                $cm = $modinfo->get_cms()[$cmid] ?? null;
+                if ($cm && (int) $cm->section !== (int) $section->id) {
+                    $links[$cm->section . '-' . $section->id] = [(int) $cm->section, (int) $section->id];
+                }
+            }
+        }
+        return array_values($links);
+    }
+
+    /**
+     * Course module ids of "must be complete" conditions anywhere in a tree, outside negated branches.
+     *
+     * @param mixed $node Decoded availability tree or condition.
+     * @return int[]
+     */
+    protected static function completion_cmids($node): array {
+        if (!is_object($node)) {
+            return [];
+        }
+        if (isset($node->c) && is_array($node->c)) {
+            if (in_array($node->op ?? '', [tree::OP_NOT_AND, tree::OP_NOT_OR], true)) {
+                return [];
+            }
+            return array_merge([], ...array_map([self::class, 'completion_cmids'], $node->c));
+        }
+        $complete = in_array((int) ($node->e ?? -1), [COMPLETION_COMPLETE, COMPLETION_COMPLETE_PASS], true);
+        if (($node->type ?? '') === 'completion' && $complete && (int) ($node->cm ?? 0) > 0) {
+            return [(int) $node->cm];
+        }
+        return [];
+    }
+}

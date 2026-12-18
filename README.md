@@ -6,7 +6,7 @@
 
 `format_skilltree` turns the course page into a map of skills. Each course section is a skill node, and prerequisite links between nodes decide when a skill unlocks. Unlocking uses Moodle's own activity completion and access restrictions, so the gradebook, the course index, reports and the Moodle app keep working as usual.
 
-The plugin is in alpha and is being built in stages. The current release provides the course format, its settings and its database tables. Sections are shown as a standard list until the map view arrives.
+The plugin is in alpha and is being built in stages. The current release provides the course format, its settings, the prerequisite engine and the sync with Moodle access restrictions. Sections are shown as a standard list until the map view arrives.
 
 ## Requirements
 
@@ -34,13 +34,20 @@ Site defaults are under *Site administration > Plugins > Course formats > Skill 
 
 * `format/skilltree:managegraph`: arrange the skill tree and its prerequisite links (editing teachers and managers by default).
 
+## How prerequisites work
+
+* **And** link: every activity with completion tracking in the prerequisite skill must be complete.
+* **Or** links: completing one of the prerequisite skills is enough.
+* **Recommended** link: shown as a hint, never locks.
+
+When "Enforce prerequisites as access restrictions" is on for a link, the format adds the matching completion conditions to the section's access restrictions, so Moodle enforces them everywhere. Restrictions you add yourself are kept. Switching an existing course to this format reads its completion restrictions and draws them as links.
+
 ## Privacy
 
-The format stores course structure only (node positions, styles and links). It stores no personal data.
+Skill and link records describe the course, not people. The only personal data is each user's preferred view (map or list), which is included in privacy exports.
 
 ## Roadmap
 
-* Prerequisite engine, events and course import of existing access restrictions
 * Web services for the map editor, backup and restore
 * Interactive map for students, drag-and-drop editor for teachers, dark mode and keyboard navigation
 * Moodle app support, automated tests and screenshots

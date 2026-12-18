@@ -1,0 +1,67 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Event observers for the Skill tree course format.
+ *
+ * @package    format_skilltree
+ * @author     Fliega
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace format_skilltree;
+
+use core\event\base;
+use core\event\course_section_deleted;
+
+/**
+ * Keeps skill tree data in step with sections and activities.
+ *
+ * @package    format_skilltree
+ * @author     Fliega
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class observer {
+    /**
+     * Removes the node and links of a deleted section.
+     *
+     * @param course_section_deleted $event The event.
+     */
+    public static function section_deleted(course_section_deleted $event): void {
+        manager::delete_section_data((int) $event->courseid, (int) $event->objectid);
+    }
+
+    /**
+     * New section: give it a node. Changed activities: refresh the restrictions built from them.
+     *
+     * Handles course_section_created, course_module_created, course_module_updated and course_module_deleted.
+     *
+     * @param base $event The event.
+     */
+    public static function course_changed(base $event): void {
+        $courseid = (int) $event->courseid;
+        if (!$courseid || !manager::is_skilltree_course($courseid)) {
+            return;
+        }
+        if ($event instanceof \core\event\course_section_created) {
+            manager::ensure_nodes($courseid);
+            return;
+        }
+        manager::resync($courseid);
+    }
+}

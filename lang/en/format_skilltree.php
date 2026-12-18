@@ -25,11 +25,18 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['cachedef_graph'] = 'Skill tree nodes and links of each course';
 $string['defaultview'] = 'Starting view for students';
 $string['defaultview_help'] = 'What students see first when they open the course. Each student can switch between the map and the list at any time, and the course remembers their choice.
 
 * **Skill map**: the interactive map of skills and their prerequisites.
 * **Structured list**: the same skills as a nested outline, easiest to use with a screen reader or on a small screen.';
+$string['error:cycle'] = 'These prerequisite links form a loop, so none of the skills in it could ever unlock (sections {$a}). Remove one of the links.';
+$string['error:duplicate'] = 'The same prerequisite link was added twice (sections {$a}).';
+$string['error:selfloop'] = 'A skill cannot be its own prerequisite (section {$a}).';
+$string['error:unknown'] = 'A prerequisite link points to a section that is not in this course (sections {$a}).';
+$string['error:unknownsection'] = 'Section {$a} is not in this course.';
+$string['eventgraphupdated'] = 'Skill tree updated';
 $string['newsection'] = 'New skill';
 $string['page-course-view-skilltree'] = 'Any course main page in Skill tree format';
 $string['page-course-view-skilltree-x'] = 'Any course page in Skill tree format';
@@ -37,7 +44,8 @@ $string['pinhub'] = 'Pin the course hub';
 $string['pinhub_help'] = 'When on, the first section (announcements and general resources) is shown as a banner above the map instead of as a skill node.';
 $string['plugin_description'] = 'Shows course sections as skills on an interactive map. Skills unlock when their prerequisites are mastered, using Moodle activity completion and access restrictions.';
 $string['pluginname'] = 'Skill tree';
-$string['privacy:metadata'] = 'The Skill tree course format does not store any personal data.';
+$string['privacy:metadata:preference:view'] = 'Whether the user prefers the skill map or the structured list.';
+$string['privacy:preference:view'] = 'Preferred skill tree view: {$a}';
 $string['section0name'] = 'Course hub';
 $string['settings:defaults'] = 'Defaults for new courses';
 $string['settings:defaults_desc'] = 'Teachers can change each of these in the course settings.';

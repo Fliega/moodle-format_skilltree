@@ -2,6 +2,15 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 0.2.0
+
+* Graph engine: cycle detection, topological order, a linter (unknown sections, self links, duplicates, loops, unlinked skills) and automatic layout for all four map layouts.
+* Prerequisite links are copied into the section access restrictions. "And" links require every tracked activity of the prerequisite, of several "or" links one is enough, and recommended links never lock. The teacher's own restrictions are kept.
+* Restrictions are refreshed when activities are added, changed or deleted, and when a section is deleted its skill and links go with it.
+* Switching an existing course to the format builds the map from its completion restrictions.
+* Learner states per skill: locked (with the missing prerequisites), available, in progress and mastered, with completion or minimum-grade mastery rules and XP.
+* Event `\format_skilltree\event\graph_updated`, graph cache, and privacy support for the preferred view (map or list).
+
 ## 0.1.0
 
 * New course format `format_skilltree`: course sections are skills, section 0 is the course hub.
