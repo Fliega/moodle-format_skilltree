@@ -2,6 +2,13 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 1.0.0-beta
+
+* Behat scenarios for the skill drawer, the map and list toggle with its saved preference, and saving skills and links in the map editor.
+* CI ends with a single `ci-result` check; workflows use read-only default permissions, timeouts, concurrency and actions pinned to commit SHAs.
+* Release packages are built with `git archive`, so repository-only files stay out of the installable zip.
+* Security policy, contribution guide, code of conduct, support guide, upgrade notes, issue and pull request templates, code owners and Dependabot updates for GitHub Actions.
+
 ## 0.4.0
 
 * Course page: a status strip (overall mastery, completed skills, XP, next recommended skill) and an interactive skill map with pan, zoom, fit to screen, search, a mini-map and a jump to the next skill. Skill cards show their state, progress, XP and missing prerequisites.

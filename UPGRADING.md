@@ -1,0 +1,25 @@
+# Upgrading
+
+Notes for administrators and developers moving between releases of `format_skilltree`.
+
+## 1.0.0-beta
+
+* Requires Moodle 4.5 or later (2024100700) and PHP 8.1 or later; tested up to Moodle 5.3 and the main branch.
+* No database changes since 0.1.0. Upgrading only replaces code, templates, styles and strings.
+* Purge caches after upgrading so the new styles and JavaScript load.
+
+## 0.4.0
+
+* New course page: learners see the skill map, the structured list and the skill drawer instead of the section list. Single section pages (`course/section.php`) still use the standard layout.
+* Skill cards are 200 pixels wide and auto-layout spaces columns 260 pixels apart. Saved positions are kept; run **Auto-layout** in the editor if cards now overlap.
+* Moodle App: new Skills tab in skill tree courses (`db/mobile.php`).
+* The user preference `format_skilltree_view` (map or list) is now set from the course page through `core_user_update_user_preferences`.
+
+## 0.3.0
+
+* Web services `format_skilltree_get_graph`, `format_skilltree_save_graph` and `format_skilltree_auto_layout`.
+* Backup and restore include skills and links. Backups made with 0.2.0 or earlier restore without them; the map is then rebuilt from the section restrictions when the course is opened.
+
+## 0.2.0
+
+* Prerequisite links can write access restrictions to sections. Restrictions written by the format are kept in the hidden section option `skilltreesync`; restrictions added by teachers are never changed.
