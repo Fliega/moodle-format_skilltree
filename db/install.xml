@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="course/format/skilltree/db" VERSION="20261218" COMMENT="XMLDB file for the Skill tree course format"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="format_skilltree_nodes" COMMENT="Map position, styling, XP and mastery rule of each skill node (one per course section)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sectionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="posx" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Horizontal grid position on the map"/>
+        <FIELD NAME="posy" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Vertical grid position on the map"/>
+        <FIELD NAME="nodetier" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="core" SEQUENCE="false" COMMENT="foundation, core, elective or capstone"/>
+        <FIELD NAME="icon" TYPE="char" LENGTH="100" NOTNULL="false" SEQUENCE="false" COMMENT="Icon identifier, empty for the tier default"/>
+        <FIELD NAME="colorhex" TYPE="char" LENGTH="7" NOTNULL="false" SEQUENCE="false" COMMENT="Accent colour as #rrggbb, empty for the theme colour"/>
+        <FIELD NAME="xppoints" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="XP awarded when the node is mastered"/>
+        <FIELD NAME="masteryrule" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON mastery rule, empty for all required activities complete"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="sectionid" TYPE="foreign-unique" FIELDS="sectionid" REFTABLE="course_sections" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="format_skilltree_edges" COMMENT="Directed prerequisite links between skill nodes">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="fromsectionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Prerequisite section"/>
+        <FIELD NAME="tosectionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Section that the prerequisite unlocks"/>
+        <FIELD NAME="edgetype" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="and" SEQUENCE="false" COMMENT="and, or or recommended"/>
+        <FIELD NAME="syncavailability" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 when the edge is mirrored to the section access restrictions"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="fromsectionid" TYPE="foreign" FIELDS="fromsectionid" REFTABLE="course_sections" REFFIELDS="id"/>
+        <KEY NAME="tosectionid" TYPE="foreign" FIELDS="tosectionid" REFTABLE="course_sections" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="fromto" UNIQUE="true" FIELDS="fromsectionid, tosectionid"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>
