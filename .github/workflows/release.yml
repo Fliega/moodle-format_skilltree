@@ -3,21 +3,24 @@ name: Release
 on:
   push:
     branches: [main]
-  pull_request:
-    types: [closed]
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: read
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
@@ -42,9 +45,8 @@ jobs:
       - name: Build installable zip
         if: steps.version.outputs.exists == 'false'
         run: |
-          mkdir -p dist/${{ steps.version.outputs.plugin }}
-          git archive HEAD | tar -x -C dist/${{ steps.version.outputs.plugin }}
-          rm -rf dist/${{ steps.version.outputs.plugin }}/.github dist/${{ steps.version.outputs.plugin }}/.gitattributes
+          mkdir -p dist
+          git archive --prefix="${{ steps.version.outputs.plugin }}/" HEAD | tar -x -C dist
           cd dist
           zip -qrX "${{ steps.version.outputs.component }}-v${{ steps.version.outputs.release }}.zip" "${{ steps.version.outputs.plugin }}"
 
@@ -63,7 +65,7 @@ jobs:
       - name: Tag and publish release
         if: steps.version.outputs.exists == 'false'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
           git config user.name "Fliega"
           git config user.email "369595715+Fliega@users.noreply.github.com"
@@ -76,8 +78,11 @@ jobs:
             --notes-file dist/notes.md
 
   cleanup-branches:
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
     steps:
       - name: Delete branches of merged pull requests
         env:

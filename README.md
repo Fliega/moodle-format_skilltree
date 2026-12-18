@@ -6,7 +6,7 @@
 
 `format_skilltree` turns the course page into a map of skills. Each course section is a skill node, and prerequisite links between nodes decide when a skill unlocks. Unlocking uses Moodle's own activity completion and access restrictions, so the gradebook, the course index, reports and the Moodle app keep working as usual.
 
-The plugin is in alpha and is being built in stages. The current release provides the course format, its settings, the prerequisite engine, the sync with Moodle access restrictions, the skill map for students, the map editor for teachers and a Skills tab in the Moodle App.
+The plugin is in beta. It provides the course format, its settings, the prerequisite engine, the sync with Moodle access restrictions, the skill map for students, the map editor for teachers and a Skills tab in the Moodle App, with PHPUnit and Behat coverage on Moodle 4.5 to 5.3.
 
 ## Screenshots
 
@@ -70,10 +70,19 @@ Skills and links are part of every course backup, with or without user data. On 
 
 Skill and link records describe the course, not people. The only personal data is each user's preferred view (map or list), which is included in privacy exports.
 
+## Testing
+
+PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, and saving the map in the editor. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
+
+## Contributing and support
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Notes for upgrades between releases are in [UPGRADING.md](UPGRADING.md).
+
 ## Roadmap
 
-* Behat scenarios for the map and the editor
-* Badges for mastered tiers and a teacher progress overview per skill
+* Badges for mastered tiers
+* A teacher progress overview per skill, showing who is stuck where
+* Skill map templates to start new courses from
 
 ## License
 

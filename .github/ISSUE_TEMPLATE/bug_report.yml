@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in the Skill tree course format does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for taking the time to report a problem. Please do not include personal data of learners.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a course in the Skill tree format with ...
+        2. Link ...
+        3. Log in as a student and ...
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin version
+      description: Shown under Site administration > Plugins > Plugins overview.
+      placeholder: 1.0.0-beta (2026121804)
+    validations:
+      required: true
+  - type: input
+    id: moodle
+    attributes:
+      label: Moodle version
+      placeholder: 5.1.2
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - PostgreSQL
+        - MariaDB
+        - MySQL
+        - Other
+  - type: input
+    id: php
+    attributes:
+      label: PHP version
+      placeholder: "8.3"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or debugging output
+      description: With debugging set to DEVELOPER, paste any error messages here.
+      render: text
