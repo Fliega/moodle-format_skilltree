@@ -99,6 +99,7 @@ final class awards_test extends \advanced_testcase {
             'type' => BADGE_TYPE_COURSE,
             'courseid' => $courseid,
             'status' => BADGE_STATUS_ACTIVE,
+            'image' => 'badges/tests/behat/badge.png',
         ]);
     }
 
