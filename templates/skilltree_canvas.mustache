@@ -245,7 +245,7 @@
             {{^editing}}{{#str}} hint_map, format_skilltree {{/str}}{{/editing}}
         </div>
 
-        <aside class="st-panel st-drawer" data-region="st-drawer" role="dialog" aria-modal="false" aria-labelledby="st-{{uniqid}}-drawer-title" tabindex="-1" hidden>
+        <div class="st-panel st-drawer" data-region="st-drawer" role="dialog" aria-modal="false" aria-labelledby="st-{{uniqid}}-drawer-title" tabindex="-1" hidden>
             <div class="st-panel-header">
                 <h4 class="h6 mb-0" id="st-{{uniqid}}-drawer-title">
                     <i class="icon fa fa-window-maximize m-0" aria-hidden="true"></i> {{#str}} skilldetails, format_skilltree {{/str}}
@@ -253,7 +253,7 @@
                 <button type="button" class="btn-close" data-action="st-close" aria-label="{{#str}} closebuttontitle {{/str}}"></button>
             </div>
             <div class="st-panel-body" data-region="st-drawer-body"></div>
-        </aside>
+        </div>
 
         {{#editing}}{{#editor}}
         <aside class="st-panel st-inspector" data-region="st-inspector" aria-labelledby="st-{{uniqid}}-inspector-title" hidden>
