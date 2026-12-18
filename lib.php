@@ -223,6 +223,49 @@ class format_skilltree extends core_courseformat\base {
     }
 
     /**
+     * Section-level format options.
+     *
+     * 'skilltreesync' keeps the block of restrictions this format last wrote, so it can be replaced later
+     * without touching the teacher's own restrictions. It is never shown in forms.
+     *
+     * @param bool $foreditform Whether the options are needed for the section edit form.
+     * @return array
+     */
+    public function section_format_options($foreditform = false) {
+        $options = [
+            \format_skilltree\graph\availability_sync::OPTION => ['default' => '', 'type' => PARAM_RAW],
+        ];
+        if ($foreditform) {
+            $options[\format_skilltree\graph\availability_sync::OPTION] += ['element_type' => 'hidden', 'label' => ''];
+        }
+        return $options;
+    }
+
+    /**
+     * Saves course options; when a course switches to this format, builds the map from its restrictions.
+     *
+     * @param stdClass|array $data Submitted course data.
+     * @param stdClass|null $oldcourse Course before the change, null for a new course.
+     * @return bool Whether anything changed.
+     */
+    public function update_course_format_options($data, $oldcourse = null) {
+        $data = (array) $data;
+        if ($oldcourse !== null) {
+            $oldcourse = (array) $oldcourse;
+            foreach (array_keys($this->course_format_options()) as $key) {
+                if (!array_key_exists($key, $data) && array_key_exists($key, $oldcourse)) {
+                    $data[$key] = $oldcourse[$key];
+                }
+            }
+        }
+        $changed = $this->update_format_options($data);
+        if ($oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree') {
+            \format_skilltree\manager::import_from_availability((int) $this->get_courseid());
+        }
+        return $changed;
+    }
+
+    /**
      * Format options exposed to web services and the Moodle App.
      *
      * @return array
@@ -235,12 +278,26 @@ class format_skilltree extends core_courseformat\base {
      * Removes skill tree nodes and edges when the course is deleted.
      */
     public function delete_format_data() {
-        global $DB;
         parent::delete_format_data();
-        $courseid = (int) $this->get_courseid();
-        $DB->delete_records('format_skilltree_edges', ['courseid' => $courseid]);
-        $DB->delete_records('format_skilltree_nodes', ['courseid' => $courseid]);
+        \format_skilltree\manager::delete_course_data((int) $this->get_courseid());
     }
+}
+
+/**
+ * User preferences the format lets users set through web services.
+ *
+ * @return array
+ */
+function format_skilltree_user_preferences(): array {
+    return [
+        \format_skilltree\privacy\provider::PREFERENCE_VIEW => [
+            'type' => PARAM_ALPHA,
+            'null' => NULL_NOT_ALLOWED,
+            'default' => format_skilltree::VIEW_MAP,
+            'choices' => [format_skilltree::VIEW_MAP, format_skilltree::VIEW_LIST],
+            'permissioncallback' => [core_user::class, 'is_current_user'],
+        ],
+    ];
 }
 
 /**
