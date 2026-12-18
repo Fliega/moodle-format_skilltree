@@ -106,8 +106,11 @@ final class awards_test extends \advanced_testcase {
      * Completing a tier records the award once and fires the event.
      */
     public function test_tier_awarded_on_completion(): void {
+        // Observers do not run while events are redirected, so the award is checked directly.
         $sink = $this->redirectEvents();
         $this->complete_section(1);
+        $this->assertSame([], awards::get_user_awards((int) $this->course->id, (int) $this->student->id));
+        $this->assertSame(['foundation'], awards::check_user($this->course, (int) $this->student->id));
         $events = array_values(array_filter(
             $sink->get_events(),
             fn($event): bool => $event instanceof event\tier_mastered
@@ -135,6 +138,7 @@ final class awards_test extends \advanced_testcase {
         $sink = $this->redirectMessages();
         $badge = $this->create_badge((int) $this->course->id);
         course_get_format($this->course)->update_course_format_options([awards::badge_option('foundation') => $badge->id]);
+        $this->expectOutputRegex('/Issued the foundation tier badge to 0 learners/');
         $this->runAdhocTasks();
         $this->assertFalse($badge->is_issued($this->student->id));
 
@@ -154,6 +158,7 @@ final class awards_test extends \advanced_testcase {
         $this->assertFalse($badge->is_issued($this->student->id));
 
         course_get_format($this->course)->update_course_format_options([awards::badge_option('foundation') => $badge->id]);
+        $this->expectOutputRegex('/Issued the foundation tier badge to 1 learners/');
         $this->runAdhocTasks(task\issue_tier_badges::class);
         $this->assertTrue($badge->is_issued($this->student->id));
         $sink->close();
