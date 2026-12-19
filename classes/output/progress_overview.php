@@ -31,6 +31,7 @@ use core\output\renderable;
 use core\output\renderer_base;
 use core\output\templatable;
 use core_user\fields;
+use format_skilltree\awards;
 use format_skilltree\graph\layout_engine;
 use format_skilltree\graph\progress;
 use format_skilltree\manager;
@@ -213,6 +214,7 @@ class progress_overview implements renderable, templatable {
         $userids = array_map('intval', array_keys($users));
         $states = progress::get_states_for_users($this->course, $userids, $graph['nodes'], $graph['edges']);
         $last = $this->last_progress($userids);
+        $awards = awards::get_course_awards((int) $this->course->id);
         foreach ($skills as $sectionid => $skill) {
             $skills[$sectionid]['counts'] = array_fill_keys(self::STATES, 0);
             $skills[$sectionid]['stuck'] = [];
@@ -222,6 +224,7 @@ class progress_overview implements renderable, templatable {
         $counts = array_fill_keys(self::STATUSES, 0);
         foreach ($users as $userid => $user) {
             $learner = $this->learner($user, $states[(int) $userid], $skills, $last[(int) $userid] ?? 0);
+            $learner['tiers'] = array_values(array_intersect(\format_skilltree\manager::TIERS, $awards[(int) $userid] ?? []));
             $counts[$learner['status']]++;
             foreach ($learner['states'] as $sectionid => $state) {
                 $skills[$sectionid]['counts'][$state]++;
@@ -328,6 +331,7 @@ class progress_overview implements renderable, templatable {
             get_string('progress_mastered', 'format_skilltree'),
             get_string('progress_xp', 'format_skilltree'),
             get_string('progress_lastprogress', 'format_skilltree'),
+            get_string('tierachievements', 'format_skilltree'),
         ];
         foreach ($data['skills'] as $skill) {
             $columns[] = self::safe_cell($skill['name']);
@@ -342,6 +346,10 @@ class progress_overview implements renderable, templatable {
                 $learner['lastprogress']
                     ? userdate($learner['lastprogress'], get_string('strftimedatetimeshort', 'langconfig'))
                     : '',
+                implode(', ', array_map(
+                    fn(string $tier): string => get_string('tier_' . $tier, 'format_skilltree'),
+                    $learner['tiers']
+                )),
             ];
             foreach ($learner['states'] as $state) {
                 $row[] = get_string('state_' . $state, 'format_skilltree');
@@ -513,6 +521,12 @@ class progress_overview implements renderable, templatable {
                 : get_string('never'),
             'status' => $learner['status'],
             'statuslabel' => get_string('status_' . $learner['status'], 'format_skilltree'),
+            'tiers' => array_map(fn(string $tier): array => [
+                'tier' => $tier,
+                'label' => get_string('tier_' . $tier, 'format_skilltree'),
+                'icon' => skillmap::TIER_ICONS[$tier],
+            ], $learner['tiers']),
+            'hastiers' => !empty($learner['tiers']),
         ];
     }
 }

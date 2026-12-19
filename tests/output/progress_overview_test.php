@@ -156,10 +156,11 @@ final class progress_overview_test extends \advanced_testcase {
         $this->assertTrue($data['filters'][1]['active']);
 
         $download = $overview->download_rows();
-        $this->assertCount(7, $download['columns']);
+        $this->assertCount(8, $download['columns']);
         $this->assertCount(1, $download['rows']);
-        $this->assertSame('Mastered', $download['rows'][0][5]);
-        $this->assertSame('Available', $download['rows'][0][6]);
+        $this->assertSame('Mastered', $download['rows'][0][6]);
+        $this->assertSame('Available', $download['rows'][0][7]);
+        $this->assertSame('', $download['rows'][0][5]);
     }
 
     /**

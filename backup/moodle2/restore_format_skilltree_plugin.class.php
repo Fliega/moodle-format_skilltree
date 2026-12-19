@@ -116,8 +116,35 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
         $courseid = (int) $this->task->get_courseid();
         $this->restore_edges($courseid);
         $this->remap_sync_blocks($courseid);
+        $this->clear_foreign_badges($courseid);
         manager::purge_cache($courseid);
         manager::ensure_nodes($courseid);
+    }
+
+    /**
+     * Unlinks tier badges that do not belong to the restored course.
+     *
+     * Course badges are restored after the course structure, so links to the badges of the original course
+     * cannot be mapped; teachers link the restored badges again in the course settings.
+     *
+     * @param int $courseid Restored course id.
+     */
+    protected function clear_foreign_badges(int $courseid): void {
+        global $DB;
+        foreach (manager::TIERS as $tier) {
+            $name = \format_skilltree\awards::badge_option($tier);
+            $record = $DB->get_record('course_format_options', [
+                'courseid' => $courseid,
+                'format' => 'skilltree',
+                'sectionid' => 0,
+                'name' => $name,
+            ]);
+            $badgeid = $record ? (int) $record->value : 0;
+            if ($badgeid && !$DB->record_exists('badge', ['id' => $badgeid, 'courseid' => $courseid])) {
+                $DB->set_field('course_format_options', 'value', '0', ['id' => $record->id]);
+                \core_courseformat\base::reset_course_cache($courseid);
+            }
+        }
     }
 
     /**

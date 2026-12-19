@@ -2,6 +2,12 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 1.2.0-beta
+
+* New table `format_skilltree_awards`, created by the upgrade. Tiers that learners mastered before the upgrade are recorded the next time they complete an activity or receive a grade in the course.
+* New course format options `badgefoundation`, `badgecore`, `badgeelective` and `badgecapstone` (0 when no badge is linked).
+* New observers for `\core\event\course_module_completion_updated` and `\core\event\user_graded`.
+
 ## 1.1.0-beta
 
 * New capability `format/skilltree:viewprogress`, given to teachers, editing teachers and managers. Review custom roles that should see learner progress.

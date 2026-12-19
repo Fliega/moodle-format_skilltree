@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="course/format/skilltree/db" VERSION="20261218" COMMENT="XMLDB file for the Skill tree course format"
+<XMLDB PATH="course/format/skilltree/db" VERSION="20261219" COMMENT="XMLDB file for the Skill tree course format"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
 >
@@ -44,6 +44,23 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="fromto" UNIQUE="true" FIELDS="fromsectionid, tosectionid"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="format_skilltree_awards" COMMENT="Tiers a learner has mastered in a course (every skill of the tier mastered)">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="tier" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="foundation, core, elective or capstone"/>
+        <FIELD NAME="timeawarded" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="courseid" TYPE="foreign" FIELDS="courseid" REFTABLE="course" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="courseusertier" UNIQUE="true" FIELDS="courseid, userid, tier"/>
       </INDEXES>
     </TABLE>
   </TABLES>

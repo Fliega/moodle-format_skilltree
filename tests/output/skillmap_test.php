@@ -113,7 +113,9 @@ final class skillmap_test extends \advanced_testcase {
 
         $this->assertCount(1, $map['edges']);
         $this->assertSame(skillmap::edge_path(40, 40, 300, 40), $map['edges'][0]['path']);
-        $this->assertSame(['mastered' => 0, 'total' => 3, 'percent' => 0, 'xp' => 0, 'xptotal' => 20], $map['summary']);
+        $summary = array_intersect_key($map['summary'], array_flip(['mastered', 'total', 'percent', 'xp', 'xptotal']));
+        $this->assertSame(['mastered' => 0, 'total' => 3, 'percent' => 0, 'xp' => 0, 'xptotal' => 20], $summary);
+        $this->assertTrue($map['summary']['hastiers']);
         $this->assertSame($this->sections[1], $map['next']['sectionid']);
     }
 
