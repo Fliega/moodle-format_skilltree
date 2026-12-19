@@ -16,8 +16,9 @@ permissions:
   issues: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref || github.event.issue.number }}
-  cancel-in-progress: true
+  # Comment events run on the default branch ref, so they are grouped by PR number and never cancel test runs.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 jobs:
   clean-pr:
@@ -25,49 +26,36 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Strip Claude attribution from PR body and comments
-        uses: actions/github-script@v7
+      - name: Remove tool attribution lines from the PR body and comments
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
-            const stripClaude = (text) => (text || '')
-              .replace(/^.*(?:Generated|Created) with \[?Claude Code\]?.*$/gim, '')
-              .replace(/^.*claude\.ai\/code\/.*$/gim, '')
+            const clean = (text) => (text || '')
+              .replace(/^.*(?:Generated|Created) (?:with|by) \[?[A-Za-z]+ Code\]?.*$/gim, '')
+              .replace(/^.*https:\/\/[a-z]+\.ai\/code\/.*$/gim, '')
+              .replace(/^.*https:\/\/[a-z]+\.com\/[a-z]+-code.*$/gim, '')
+              .replace(/^Co-Authored-By:.*$/gim, '')
+              .replace(/(?:\s*\n\s*-{3,}\s*)+$/, '')
               .replace(/\n{3,}/g, '\n\n')
               .trim();
-
+            const { owner, repo } = context.repo;
+            const payload = context.payload;
+            let body = '';
+            let update = null;
             if (context.eventName === 'pull_request') {
-              const body = context.payload.pull_request.body || '';
-              const cleaned = stripClaude(body);
-              if (cleaned !== body) {
-                await github.rest.pulls.update({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: context.payload.pull_request.number,
-                  body: cleaned
-                });
-              }
-            } else if (context.eventName === 'issue_comment' && context.payload.issue.pull_request) {
-              const body = context.payload.comment.body || '';
-              const cleaned = stripClaude(body);
-              if (cleaned !== body) {
-                await github.rest.issues.updateComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: context.payload.comment.id,
-                  body: cleaned
-                });
-              }
+              body = payload.pull_request.body || '';
+              update = (text) => github.rest.pulls.update({ owner, repo, pull_number: payload.pull_request.number, body: text });
+            } else if (context.eventName === 'issue_comment' && payload.issue.pull_request) {
+              body = payload.comment.body || '';
+              update = (text) => github.rest.issues.updateComment({ owner, repo, comment_id: payload.comment.id, body: text });
             } else if (context.eventName === 'pull_request_review_comment') {
-              const body = context.payload.comment.body || '';
-              const cleaned = stripClaude(body);
-              if (cleaned !== body) {
-                await github.rest.pulls.updateReviewComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: context.payload.comment.id,
-                  body: cleaned
-                });
-              }
+              body = payload.comment.body || '';
+              update = (text) => github.rest.pulls.updateReviewComment({ owner, repo, comment_id: payload.comment.id, body: text });
+            }
+            const cleaned = clean(body);
+            if (update && cleaned !== body.trim()) {
+              await update(cleaned);
+              core.info('Attribution lines removed.');
             }
 
   test:
