@@ -4,64 +4,50 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, edited, synchronize]
-  issue_comment:
-    types: [created, edited]
-  pull_request_review_comment:
-    types: [created, edited]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
 
 concurrency:
-  # Comment events run on the default branch ref, so they are grouped by PR number and never cancel test runs.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  clean-pr:
-    if: github.event_name == 'pull_request' || github.event_name == 'issue_comment' || github.event_name == 'pull_request_review_comment'
+  matrix:
+    name: matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
     steps:
-      - name: Remove tool attribution lines from the PR body and comments
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
-        with:
-          script: |
-            const clean = (text) => (text || '')
-              .replace(/^[-*_>\s]*Requested by.*(?:project thread|https?:\/\/).*$/gim, '')
-              .replace(/^[-*_>\s]*(?:Generated|Created)\s+(?:with|by)\s+\[?[A-Za-z]+\s*[A-Za-z0-9_-]*\]?.*$/gim, '')
-              .replace(/^[-*_>\s]*.*https:\/\/[a-z]+\.ai\/(?:code|project|chat)\/.*$/gim, '')
-              .replace(/^[-*_>\s]*.*https:\/\/[a-z]+\.com\/[a-z]+-code.*$/gim, '')
-              .replace(/^[-*_>\s]*(?:Session|Thread|Co-Authored-By)\s*:.*$/gim, '')
-              .replace(/\n{3,}/g, '\n\n')
-              .replace(/(?:\s*\n\s*-{3,}\s*)+$/, '')
-              .trim();
-            const { owner, repo } = context.repo;
-            const payload = context.payload;
-            let body = '';
-            let update = null;
-            if (context.eventName === 'pull_request') {
-              body = payload.pull_request.body || '';
-              update = (text) => github.rest.pulls.update({ owner, repo, pull_number: payload.pull_request.number, body: text });
-            } else if (context.eventName === 'issue_comment' && payload.issue.pull_request) {
-              body = payload.comment.body || '';
-              update = (text) => github.rest.issues.updateComment({ owner, repo, comment_id: payload.comment.id, body: text });
-            } else if (context.eventName === 'pull_request_review_comment') {
-              body = payload.comment.body || '';
-              update = (text) => github.rest.pulls.updateReviewComment({ owner, repo, comment_id: payload.comment.id, body: text });
-            }
-            const cleaned = clean(body);
-            if (update && cleaned !== body.trim()) {
-              await update(cleaned);
-              core.info('Attribution lines removed.');
-            }
+      - name: Pick test matrix
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          # Pull requests on private repositories run one fast job to save Actions minutes.
+          # Pushes to main, manual runs and public repositories run the full matrix.
+          # The main branch (next major release) is experimental and never blocks a merge.
+          if [ "$EVENT" = "pull_request" ] && [ "$PRIVATE" = "true" ]; then
+            include='[{"php":"8.3","moodle-branch":"MOODLE_503_STABLE","database":"mariadb"}]'
+          else
+            include='[
+              {"php": "8.1", "moodle-branch": "MOODLE_405_STABLE", "database": "pgsql"},
+              {"php": "8.3", "moodle-branch": "MOODLE_405_STABLE", "database": "mariadb"},
+              {"php": "8.2", "moodle-branch": "MOODLE_500_STABLE", "database": "pgsql"},
+              {"php": "8.3", "moodle-branch": "MOODLE_501_STABLE", "database": "mariadb"},
+              {"php": "8.3", "moodle-branch": "MOODLE_502_STABLE", "database": "pgsql"},
+              {"php": "8.4", "moodle-branch": "MOODLE_503_STABLE", "database": "mariadb"},
+              {"php": "8.4", "moodle-branch": "main", "database": "pgsql", "experimental": true}
+            ]'
+          fi
+          echo "include=$(echo "$include" | jq -c .)" >> "$GITHUB_OUTPUT"
 
   test:
-    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    needs: [matrix]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     continue-on-error: ${{ matrix.experimental == true }}
@@ -88,10 +74,8 @@ jobs:
 
     strategy:
       fail-fast: false
-      # Private repositories run one representative job on pull requests to save Actions minutes;
-      # pushes to main, manual runs and public repositories run the full matrix.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && github.event.repository.private && '[{"php":"8.3","moodle-branch":"MOODLE_501_STABLE","database":"mariadb"}]' || '[{"php":"8.1","moodle-branch":"MOODLE_405_STABLE","database":"pgsql"},{"php":"8.3","moodle-branch":"MOODLE_405_STABLE","database":"mariadb"},{"php":"8.2","moodle-branch":"MOODLE_500_STABLE","database":"pgsql"},{"php":"8.3","moodle-branch":"MOODLE_501_STABLE","database":"mariadb"},{"php":"8.3","moodle-branch":"MOODLE_502_STABLE","database":"pgsql"},{"php":"8.4","moodle-branch":"MOODLE_503_STABLE","database":"mariadb"},{"php":"8.4","moodle-branch":"main","database":"pgsql","experimental":true}]') }}
+        include: ${{ fromJSON(needs.matrix.outputs.include) }}
 
     steps:
       - name: Check out repository code
@@ -180,7 +164,7 @@ jobs:
         if: ${{ failure() && steps.behat.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Behat Faildump (${{ join(matrix.*, ', ') }})
+          name: Behat Faildump (${{ matrix.moodle-branch }}, ${{ matrix.database }}, PHP ${{ matrix.php }})
           path: ${{ github.workspace }}/moodledata/behat_dump
           retention-days: 7
           if-no-files-found: ignore
@@ -191,16 +175,17 @@ jobs:
 
   ci-result:
     name: ci-result
-    needs: [test]
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    if: always()
+    needs: [matrix, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check the result of every test job
+      - name: Check all jobs
         env:
+          MATRIX: ${{ needs.matrix.result }}
           RESULT: ${{ needs.test.result }}
         run: |
-          echo "Test jobs: $RESULT"
-          if [ "$RESULT" != "success" ]; then
+          if [ "$MATRIX" != "success" ] || [ "$RESULT" != "success" ]; then
+            echo "CI result: matrix=$MATRIX test=$RESULT" >&2
             exit 1
           fi
