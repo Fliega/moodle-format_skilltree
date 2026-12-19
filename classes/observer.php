@@ -44,6 +44,9 @@ class observer {
      */
     public static function section_deleted(course_section_deleted $event): void {
         manager::delete_section_data((int) $event->courseid, (int) $event->objectid);
+        if (manager::is_skilltree_course((int) $event->courseid)) {
+            progress_store::queue_course_refresh((int) $event->courseid);
+        }
     }
 
     /**
@@ -60,13 +63,14 @@ class observer {
         }
         if ($event instanceof \core\event\course_section_created) {
             manager::ensure_nodes($courseid);
-            return;
+        } else {
+            manager::resync($courseid);
         }
-        manager::resync($courseid);
+        progress_store::queue_course_refresh($courseid);
     }
 
     /**
-     * Awards tiers the learner has newly mastered after a completion or grade change.
+     * Stores the new progress of the learner and awards newly mastered tiers after a completion or grade change.
      *
      * Handles course_module_completion_updated and user_graded.
      *
@@ -81,7 +85,22 @@ class observer {
         }
         $course = $DB->get_record('course', ['id' => $courseid]);
         if ($course && $course->format === 'skilltree') {
-            awards::check_user($course, $userid);
+            $states = progress_store::refresh_user($course, $userid);
+            awards::check_user($course, $userid, $states);
+        }
+    }
+
+    /**
+     * Refreshes the stored progress of a course when its learners change.
+     *
+     * Handles user_enrolment_created, user_enrolment_updated, user_enrolment_deleted and course_restored.
+     *
+     * @param base $event The event.
+     */
+    public static function learners_changed(base $event): void {
+        $courseid = (int) $event->courseid;
+        if ($courseid && $courseid !== SITEID && manager::is_skilltree_course($courseid)) {
+            progress_store::queue_course_refresh($courseid);
         }
     }
 }

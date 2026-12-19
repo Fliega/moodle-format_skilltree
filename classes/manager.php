@@ -218,6 +218,7 @@ class manager {
             'context' => context_course::instance($courseid),
             'other' => ['nodes' => count($cleannodes), 'edges' => count($cleanedges), 'source' => $source],
         ])->trigger();
+        progress_store::queue_course_refresh($courseid);
         return $issues;
     }
 
@@ -357,6 +358,7 @@ class manager {
         $removed = $DB->count_records_select('format_skilltree_edges', $select, $params);
         $DB->delete_records_select('format_skilltree_edges', $select, $params);
         $DB->delete_records('format_skilltree_nodes', ['courseid' => $courseid, 'sectionid' => $sectionid]);
+        progress_store::delete_section($courseid, $sectionid);
         self::purge_cache($courseid);
         if ($removed) {
             self::resync($courseid);
@@ -404,6 +406,7 @@ class manager {
         $DB->delete_records('format_skilltree_edges', ['courseid' => $courseid]);
         $DB->delete_records('format_skilltree_nodes', ['courseid' => $courseid]);
         awards::delete_course_awards($courseid);
+        progress_store::delete_course($courseid);
         self::purge_cache($courseid);
     }
 }

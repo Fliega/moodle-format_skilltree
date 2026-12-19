@@ -47,9 +47,10 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      */
     public function test_get_metadata(): void {
         $items = provider::get_metadata(new collection('format_skilltree'))->get_collection();
-        $this->assertCount(2, $items);
+        $this->assertCount(3, $items);
         $this->assertSame(provider::PREFERENCE_VIEW, $items[0]->get_name());
         $this->assertSame('format_skilltree_awards', $items[1]->get_name());
+        $this->assertSame('format_skilltree_progress', $items[2]->get_name());
     }
 
     /**
@@ -110,5 +111,53 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         ]);
         provider::delete_data_for_all_users_in_context($context);
         $this->assertFalse($DB->record_exists('format_skilltree_awards', ['courseid' => $course->id]));
+    }
+
+    /**
+     * Stored skill progress is found, exported and deleted per user and per course.
+     */
+    public function test_progress(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'skilltree', 'numsections' => 2]);
+        $context = \context_course::instance($course->id);
+        $sections = $DB->get_records_menu('course_sections', ['course' => $course->id], 'section', 'section, id');
+        $DB->set_field('course_sections', 'name', 'Statistik Grundlagen', ['id' => $sections[1]]);
+        $anna = $generator->create_and_enrol($course, 'student', ['firstname' => 'Anna', 'lastname' => 'Becker']);
+        $ben = $generator->create_and_enrol($course, 'student', ['firstname' => 'Ben', 'lastname' => 'Walker']);
+        foreach ([[$anna, 1, 'mastered'], [$anna, 2, 'available'], [$ben, 1, 'in_progress']] as [$user, $num, $state]) {
+            $DB->insert_record('format_skilltree_progress', (object) [
+                'courseid' => $course->id,
+                'userid' => $user->id,
+                'sectionid' => $sections[$num],
+                'state' => $state,
+                'done' => $state === 'mastered' ? 2 : 0,
+                'total' => 2,
+                'xp' => $state === 'mastered' ? 50 : 0,
+                'timemodified' => time(),
+            ]);
+        }
+
+        $this->assertEquals([$context->id], provider::get_contexts_for_userid((int) $anna->id)->get_contextids());
+        $userlist = new userlist($context, 'format_skilltree');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([(int) $anna->id, (int) $ben->id], array_map('intval', $userlist->get_userids()));
+
+        provider::export_user_data(new approved_contextlist($anna, 'format_skilltree', [$context->id]));
+        $data = writer::with_context($context)->get_data([
+            get_string('pluginname', 'format_skilltree'),
+            get_string('privacy:path:progress', 'format_skilltree'),
+        ]);
+        $this->assertCount(2, $data->skills);
+        $this->assertSame('Statistik Grundlagen', $data->skills[0]['skill']);
+        $this->assertSame(get_string('state_mastered', 'format_skilltree'), $data->skills[0]['state']);
+        $this->assertSame(50, $data->skills[0]['xp']);
+        $this->assertSame('Skill 2', $data->skills[1]['skill']);
+
+        provider::delete_data_for_users(new approved_userlist($context, 'format_skilltree', [(int) $ben->id]));
+        $this->assertFalse($DB->record_exists('format_skilltree_progress', ['userid' => $ben->id]));
+        provider::delete_data_for_user(new approved_contextlist($anna, 'format_skilltree', [$context->id]));
+        $this->assertFalse($DB->record_exists('format_skilltree_progress', ['userid' => $anna->id]));
     }
 }

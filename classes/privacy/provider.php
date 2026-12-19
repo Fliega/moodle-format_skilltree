@@ -34,9 +34,10 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use format_skilltree\reportbuilder\local\entities\skill;
 
 /**
- * Describes, exports and deletes the personal data the format keeps: the preferred view and earned tiers.
+ * Describes, exports and deletes the personal data the format keeps: the preferred view, earned tiers and stored skill progress.
  *
  * Node and link records describe the course, not a person, so they hold no personal data.
  *
@@ -53,6 +54,9 @@ class provider implements
     /** @var string Name of the preferred view preference. */
     public const PREFERENCE_VIEW = 'format_skilltree_view';
 
+    /** @var string[] Tables with personal data, each with courseid and userid fields. */
+    protected const TABLES = ['format_skilltree_awards', 'format_skilltree_progress'];
+
     /**
      * Describes the stored personal data.
      *
@@ -67,6 +71,16 @@ class provider implements
             'tier' => 'privacy:metadata:awards:tier',
             'timeawarded' => 'privacy:metadata:awards:timeawarded',
         ], 'privacy:metadata:awards');
+        $collection->add_database_table('format_skilltree_progress', [
+            'courseid' => 'privacy:metadata:progress:courseid',
+            'userid' => 'privacy:metadata:progress:userid',
+            'sectionid' => 'privacy:metadata:progress:sectionid',
+            'state' => 'privacy:metadata:progress:state',
+            'done' => 'privacy:metadata:progress:done',
+            'total' => 'privacy:metadata:progress:total',
+            'xp' => 'privacy:metadata:progress:xp',
+            'timemodified' => 'privacy:metadata:progress:timemodified',
+        ], 'privacy:metadata:progress');
         return $collection;
     }
 
@@ -85,23 +99,25 @@ class provider implements
     }
 
     /**
-     * Course contexts where the user has earned tiers.
+     * Course contexts where the user has earned tiers or stored progress.
      *
      * @param int $userid User id.
      * @return contextlist
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
-        $sql = "SELECT ctx.id
-                  FROM {format_skilltree_awards} a
-                  JOIN {context} ctx ON ctx.instanceid = a.courseid AND ctx.contextlevel = :contextlevel
-                 WHERE a.userid = :userid";
         $contextlist = new contextlist();
-        $contextlist->add_from_sql($sql, ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]);
+        foreach (self::TABLES as $table) {
+            $sql = "SELECT ctx.id
+                      FROM {{$table}} t
+                      JOIN {context} ctx ON ctx.instanceid = t.courseid AND ctx.contextlevel = :contextlevel
+                     WHERE t.userid = :userid";
+            $contextlist->add_from_sql($sql, ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]);
+        }
         return $contextlist;
     }
 
     /**
-     * Users with earned tiers in a course context.
+     * Users with earned tiers or stored progress in a course context.
      *
      * @param userlist $userlist List to fill.
      */
@@ -110,58 +126,103 @@ class provider implements
         if (!$context instanceof context_course) {
             return;
         }
-        $userlist->add_from_sql(
-            'userid',
-            'SELECT userid FROM {format_skilltree_awards} WHERE courseid = :courseid',
-            ['courseid' => $context->instanceid]
-        );
-    }
-
-    /**
-     * Exports the earned tiers of the user in the approved course contexts.
-     *
-     * @param approved_contextlist $contextlist Approved contexts.
-     */
-    public static function export_user_data(approved_contextlist $contextlist) {
-        global $DB;
-        $userid = (int) $contextlist->get_user()->id;
-        foreach ($contextlist->get_contexts() as $context) {
-            if (!$context instanceof context_course) {
-                continue;
-            }
-            $records = $DB->get_records(
-                'format_skilltree_awards',
-                ['courseid' => $context->instanceid, 'userid' => $userid],
-                'timeawarded, id'
-            );
-            if (!$records) {
-                continue;
-            }
-            $tiers = array_values(array_map(fn(\stdClass $record): array => [
-                'tier' => get_string('tier_' . $record->tier, 'format_skilltree'),
-                'timeawarded' => transform::datetime($record->timeawarded),
-            ], $records));
-            writer::with_context($context)->export_data(
-                [get_string('pluginname', 'format_skilltree'), get_string('privacy:path:awards', 'format_skilltree')],
-                (object) ['tiers' => $tiers]
+        foreach (self::TABLES as $table) {
+            $userlist->add_from_sql(
+                'userid',
+                "SELECT userid FROM {{$table}} WHERE courseid = :courseid",
+                ['courseid' => $context->instanceid]
             );
         }
     }
 
     /**
-     * Deletes all earned tiers in a course context.
+     * Exports the earned tiers and skill progress of the user in the approved course contexts.
+     *
+     * @param approved_contextlist $contextlist Approved contexts.
+     */
+    public static function export_user_data(approved_contextlist $contextlist) {
+        $userid = (int) $contextlist->get_user()->id;
+        foreach ($contextlist->get_contexts() as $context) {
+            if ($context instanceof context_course) {
+                self::export_awards($context, $userid);
+                self::export_progress($context, $userid);
+            }
+        }
+    }
+
+    /**
+     * Exports the earned tiers of the user in one course.
+     *
+     * @param context_course $context Course context.
+     * @param int $userid User id.
+     */
+    protected static function export_awards(context_course $context, int $userid): void {
+        global $DB;
+        $records = $DB->get_records(
+            'format_skilltree_awards',
+            ['courseid' => $context->instanceid, 'userid' => $userid],
+            'timeawarded, id'
+        );
+        if (!$records) {
+            return;
+        }
+        $tiers = array_values(array_map(fn(\stdClass $record): array => [
+            'tier' => get_string('tier_' . $record->tier, 'format_skilltree'),
+            'timeawarded' => transform::datetime($record->timeawarded),
+        ], $records));
+        writer::with_context($context)->export_data(
+            [get_string('pluginname', 'format_skilltree'), get_string('privacy:path:awards', 'format_skilltree')],
+            (object) ['tiers' => $tiers]
+        );
+    }
+
+    /**
+     * Exports the stored skill progress of the user in one course.
+     *
+     * @param context_course $context Course context.
+     * @param int $userid User id.
+     */
+    protected static function export_progress(context_course $context, int $userid): void {
+        global $DB;
+        $sql = "SELECT p.id, p.state, p.done, p.total, p.xp, p.timemodified, cs.name, cs.section, cs.course
+                  FROM {format_skilltree_progress} p
+                  JOIN {course_sections} cs ON cs.id = p.sectionid
+                 WHERE p.courseid = :courseid AND p.userid = :userid
+              ORDER BY cs.section";
+        $records = $DB->get_records_sql($sql, ['courseid' => $context->instanceid, 'userid' => $userid]);
+        if (!$records) {
+            return;
+        }
+        $skills = array_values(array_map(fn(\stdClass $record): array => [
+            'skill' => skill::format_name($record->name, $record),
+            'state' => get_string('state_' . $record->state, 'format_skilltree'),
+            'done' => (int) $record->done,
+            'total' => (int) $record->total,
+            'xp' => (int) $record->xp,
+            'timemodified' => transform::datetime($record->timemodified),
+        ], $records));
+        writer::with_context($context)->export_data(
+            [get_string('pluginname', 'format_skilltree'), get_string('privacy:path:progress', 'format_skilltree')],
+            (object) ['skills' => $skills]
+        );
+    }
+
+    /**
+     * Deletes all earned tiers and stored progress in a course context.
      *
      * @param context $context Context.
      */
     public static function delete_data_for_all_users_in_context(context $context) {
         global $DB;
         if ($context instanceof context_course) {
-            $DB->delete_records('format_skilltree_awards', ['courseid' => $context->instanceid]);
+            foreach (self::TABLES as $table) {
+                $DB->delete_records($table, ['courseid' => $context->instanceid]);
+            }
         }
     }
 
     /**
-     * Deletes the earned tiers of the user in the approved course contexts.
+     * Deletes the earned tiers and stored progress of the user in the approved course contexts.
      *
      * @param approved_contextlist $contextlist Approved contexts.
      */
@@ -169,14 +230,17 @@ class provider implements
         global $DB;
         $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            if ($context instanceof context_course) {
-                $DB->delete_records('format_skilltree_awards', ['courseid' => $context->instanceid, 'userid' => $userid]);
+            if (!$context instanceof context_course) {
+                continue;
+            }
+            foreach (self::TABLES as $table) {
+                $DB->delete_records($table, ['courseid' => $context->instanceid, 'userid' => $userid]);
             }
         }
     }
 
     /**
-     * Deletes the earned tiers of several users in a course context.
+     * Deletes the earned tiers and stored progress of several users in a course context.
      *
      * @param approved_userlist $userlist Approved users.
      */
@@ -189,6 +253,8 @@ class provider implements
         }
         [$usql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         $params['courseid'] = $context->instanceid;
-        $DB->delete_records_select('format_skilltree_awards', "courseid = :courseid AND userid {$usql}", $params);
+        foreach (self::TABLES as $table) {
+            $DB->delete_records_select($table, "courseid = :courseid AND userid {$usql}", $params);
+        }
     }
 }

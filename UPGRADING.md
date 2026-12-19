@@ -2,6 +2,12 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 1.3.0-beta
+
+* New table `format_skilltree_progress`, created by the upgrade. The upgrade queues the ad hoc task `\format_skilltree\task\refresh_progress` for every course that uses the format, so the custom report source shows data once cron has run.
+* New observers for `\core\event\user_enrolment_created`, `\core\event\user_enrolment_updated`, `\core\event\user_enrolment_deleted` and `\core\event\course_restored`.
+* `\format_skilltree\awards::check_user()` takes an optional third argument with states that were already measured.
+
 ## 1.2.0-beta
 
 * New table `format_skilltree_awards`, created by the upgrade. Tiers that learners mastered before the upgrade are recorded the next time they complete an activity or receive a grade in the course.
