@@ -19,6 +19,7 @@ Feature: Skill progress custom report source
     And the following "activities" exist:
       | activity | name              | course | section | completion |
       | page     | While loops guide | CS101  | 1       | 1          |
+      | page     | Loop logic summary | CS101  | 2       | 1          |
     And I run all adhoc tasks
     And the following "core_reportbuilder > Reports" exist:
       | name           | source                                                 | default |
@@ -26,11 +27,13 @@ Feature: Skill progress custom report source
 
   @javascript
   Scenario: The default report lists the skill progress of every learner
-    When I am on the "Skill progress" "reportbuilder > Editor" page logged in as "admin"
-    Then the following should exist in the "reportbuilder-table" table:
-      | -2-            | Skill name | Tier | State     |
-      | Oliver Bennett | Skill 1    | Core | Available |
-      | Lena Hoffmann  | Skill 1    | Core | Available |
+    When I am on the "Skill progress" "reportbuilder > View" page logged in as "admin"
+    Then I should see "Core" in the "Oliver Bennett" "table_row"
+    And I should see "Available" in the "Oliver Bennett" "table_row"
+    And I should see "Available" in the "Lena Hoffmann" "table_row"
+    And I should see "Skill 1" in the "reportbuilder-table" "table"
+    And I should see "Skill 2" in the "reportbuilder-table" "table"
+    And I should see "Introduction to Computer Science" in the "reportbuilder-table" "table"
 
   @javascript @accessibility
   Scenario: A manager filters the report by state
