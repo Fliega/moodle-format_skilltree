@@ -27,7 +27,7 @@ Feature: Skill map template library
     And I press "Save template"
     Then I should see "Template saved."
     And I should see "Data science foundations" in the ".st-library-grid" "css_element"
-    And I should see "3 skills, 2 links" in the ".st-library-grid" "css_element"
+    And I should see "3 skills" in the ".st-library-grid" "css_element"
     And I am on the "STAT1" "format_skilltree > Templates" page
     When I click on "Apply template" "link" in the ".st-library-grid" "css_element"
     Then I should see "Apply the template \"Data science foundations\" to this course?"

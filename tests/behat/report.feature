@@ -24,6 +24,7 @@ Feature: Skill progress custom report source
       | name           | source                                                 | default |
       | Skill progress | format_skilltree\reportbuilder\datasource\skill_progress | 1       |
 
+  @javascript
   Scenario: The default report lists the skill progress of every learner
     When I am on the "Skill progress" "reportbuilder > Editor" page logged in as "admin"
     Then the following should exist in the "reportbuilder-table" table:
