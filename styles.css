@@ -10,7 +10,8 @@
  */
 
 .format-skilltree .st-root,
-.format-skilltree .st-progress {
+.format-skilltree .st-progress,
+.format-skilltree .st-library {
     --st-surface: var(--bs-body-bg, Canvas);
     --st-text: var(--bs-body-color, CanvasText);
     --st-muted: var(--bs-secondary-color, #6c757d);
@@ -1208,4 +1209,109 @@
 
 .format-skilltree .st-medal-capstone {
     --st-medal: #b45309;
+}
+
+/* Template library. */
+.format-skilltree .st-library-save {
+    max-width: 44rem;
+    padding: 1.25rem;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius);
+    background: var(--st-surface);
+}
+
+.format-skilltree .st-library-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+    gap: 1rem;
+}
+
+.format-skilltree .st-template-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius);
+    background: var(--st-surface);
+    box-shadow: var(--st-shadow);
+}
+
+.format-skilltree .st-template-preview {
+    display: block;
+    width: 100%;
+    height: 9rem;
+    padding: .5rem;
+    border-bottom: 1px solid var(--st-border);
+    background: var(--st-tint);
+}
+
+.format-skilltree .st-template-edge {
+    stroke: var(--st-edge-color);
+    stroke-width: 6;
+    stroke-linecap: round;
+}
+
+.format-skilltree .st-template-edge.is-recommended {
+    stroke-dasharray: 14 12;
+}
+
+.format-skilltree .st-template-node {
+    fill: color-mix(in srgb, var(--st-tier, var(--st-progress)) 22%, var(--st-surface));
+    stroke: var(--st-tier, var(--st-progress));
+    stroke-width: 6;
+}
+
+.format-skilltree .st-tier-foundation {
+    --st-tier: #15803d;
+}
+
+.format-skilltree .st-tier-core {
+    --st-tier: #1d4ed8;
+}
+
+.format-skilltree .st-tier-elective {
+    --st-tier: #7e22ce;
+}
+
+.format-skilltree .st-tier-capstone {
+    --st-tier: #b45309;
+}
+
+.format-skilltree .st-template-body {
+    flex: 1 1 auto;
+    padding: 1rem 1rem .5rem;
+}
+
+.format-skilltree .st-template-tiers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+.format-skilltree .st-template-tier {
+    padding: .125rem .5rem;
+    border: 1px solid color-mix(in srgb, var(--st-tier) 45%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--st-tier) 12%, transparent);
+    font-size: .75rem;
+}
+
+.format-skilltree .st-template-tier-count {
+    font-weight: 600;
+}
+
+.format-skilltree .st-template-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: .5rem 1rem 1rem;
+}
+
+.format-skilltree .st-library-empty {
+    max-width: 44rem;
+    padding: 2rem;
+    border: 1px dashed var(--st-border);
+    border-radius: var(--st-radius);
+    color: var(--st-muted);
+    text-align: center;
 }

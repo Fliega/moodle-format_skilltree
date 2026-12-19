@@ -2,6 +2,12 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 1.4.0-beta
+
+* New table `format_skilltree_templates`, created by the upgrade, and the capabilities `format/skilltree:savetemplate` (course) and `format/skilltree:managetemplates` (site).
+* New page `course/format/skilltree/templates.php`. The new course form has an extra field `skilltreetemplate` when templates exist; the format applies the template while the course is created.
+* `manager::save_graph()` is called with the source `template` when a template is applied.
+
 ## 1.3.0-beta
 
 * New table `format_skilltree_progress`, created by the upgrade. The upgrade queues the ad hoc task `\format_skilltree\task\refresh_progress` for every course that uses the format, so the custom report source shows data once cron has run.

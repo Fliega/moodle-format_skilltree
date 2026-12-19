@@ -18,6 +18,8 @@ The plugin is in beta. It provides the course format, its settings, the prerequi
 
 ![Custom report built on the Skill progress source, grouped by course and skill](docs/screenshots/custom-report.png)
 
+![Teacher view: skill map template library with map previews](docs/screenshots/template-library.png)
+
 ## Using the skill map
 
 Students see a status strip with their overall mastery, completed skills, XP and the next recommended skill, followed by the map. Drag the background to move around, use the zoom buttons or Ctrl and the mouse wheel, search for a skill, or select **Fit to screen** and **Next skill**. Selecting a skill opens its details: summary, prerequisites, activities with their completion, and what it unlocks. **Structured list** shows the same skills as an outline; the choice is remembered.
@@ -52,6 +54,16 @@ Teachers open **Learner progress** from the skill map or from the course *More* 
 
 A learner is stuck after starting but completing nothing for 14 days. Administrators can change the number of days in the plugin settings. The overview reads completion and grades in bulk, so it stays quick in large courses. It evaluates prerequisites and section visibility; other access restrictions apply on the course page as usual.
 
+## Skill map templates
+
+A template keeps the structure of a skill map so that other courses can start from it: the skills in course order with their names, positions, tiers, icons, colours, XP and mastery rules, the links between them and the map layout. Activities and section content are never part of a template. Templates are shared with every teacher on the site.
+
+* **Save:** open **Skill map templates** from the map editor or the course *More* menu, give the template a name and an optional description, and save.
+* **Start a new course:** when you create a course in this format, choose a template under *Course format > Start from a skill map template*. The course gets one section per skill, named and placed as in the template.
+* **Apply to an existing course:** choose **Apply template** in the library. The skills go onto the first sections of the course and sections are added when there are not enough. Section names you set yourself are kept, empty ones are filled in, and the links and layout of the map are replaced.
+
+Each template card shows a preview of the map, the number of skills and links, the layout and the skills per tier. Authors can delete their own templates; managers can delete any.
+
 ## Custom reports
 
 The report source **Skill progress** lists one row per learner and skill in every course that uses this format. Create a report under *Site administration > Reports > Report builder > Custom reports*. A new report shows the course, the learner, the skill, its tier, the state (locked, available, in progress or mastered), the progress percentage and the XP earned. You can add the position of the skill in the course, its XP reward and mastery rule, the activities completed and tracked, whether it is mastered and the time of the last change, plus any course or user field. Every column can be grouped and aggregated, for example to count the learners who mastered each skill or the average progress per tier, and filtered or used as a condition. The screenshot above shows a report grouped by course and skill.
@@ -75,6 +87,8 @@ The site setting *Days before a learner counts as stuck* (default 14) applies to
 
 * `format/skilltree:managegraph`: arrange the skill tree and its prerequisite links (editing teachers and managers by default).
 * `format/skilltree:viewprogress`: view the learner progress overview (teachers, editing teachers and managers by default).
+* `format/skilltree:savetemplate`: save the skill map of a course as a template and delete your own templates (editing teachers and managers by default). Applying a template needs `format/skilltree:managegraph`.
+* `format/skilltree:managetemplates`: delete any template (managers by default, site level).
 
 ## How prerequisites work
 
@@ -98,11 +112,11 @@ Skills and links are part of every course backup, with or without user data. On 
 
 ## Privacy
 
-Skill and link records describe the course, not people. The format stores three kinds of personal data: each user's preferred view (map or list), the tiers each learner has mastered with the time they were mastered, and the stored progress of each learner per skill (state, activities completed, XP earned and the time of the last change). All are included in privacy exports, and mastered tiers and stored progress are deleted on privacy requests. Neither is part of course backups: in a restored course the stored progress is rebuilt by the background task, mastered tiers are recorded again as learners progress, and tier badges need to be linked again.
+Skill, link and template records describe courses, not people. The format stores three kinds of personal data: each user's preferred view (map or list), the tiers each learner has mastered with the time they were mastered, and the stored progress of each learner per skill (state, activities completed, XP earned and the time of the last change). All are included in privacy exports, and mastered tiers and stored progress are deleted on privacy requests. Neither is part of course backups: in a restored course the stored progress is rebuilt by the background task, mastered tiers are recorded again as learners progress, and tier badges need to be linked again. Saved templates record who saved them; on privacy requests the template stays in the shared library and loses its author.
 
 ## Testing
 
-PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output, the learner progress overview, tier achievements with badges, the stored progress and the custom report source, privacy and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, saving the map in the editor and the learner progress overview. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
+PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output, the learner progress overview, tier achievements with badges, the stored progress and the custom report source, skill map templates, privacy and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, saving the map in the editor and the learner progress overview. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
 
 ## Contributing and support
 
@@ -110,8 +124,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](
 
 ## Roadmap
 
-* Skill map templates: save a course's map and start new courses from it
 * Skill progress block for the dashboard
+* Import and export of skill map templates between sites
 
 ## License
 

@@ -182,6 +182,7 @@ class skillmap {
             'hasissues' => !empty($issues),
             'editor' => $editing ? $this->editor_options($options) : null,
             'progressurl' => $this->progress_url(),
+            'templatesurl' => $editing ? $this->templates_url() : null,
         ];
     }
 
@@ -468,6 +469,19 @@ class skillmap {
             return null;
         }
         return (new \moodle_url('/course/format/skilltree/progress.php', ['id' => $this->course->id]))->out(false);
+    }
+
+    /**
+     * Address of the template library, for users who may apply templates.
+     *
+     * @return string|null
+     */
+    protected function templates_url(): ?string {
+        $context = context_course::instance($this->course->id);
+        if (!has_capability('format/skilltree:managegraph', $context)) {
+            return null;
+        }
+        return (new \moodle_url('/course/format/skilltree/templates.php', ['id' => $this->course->id]))->out(false);
     }
 
     /**

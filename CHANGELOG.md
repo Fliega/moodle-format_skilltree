@@ -2,6 +2,12 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 1.4.0-beta
+
+* Skill map templates: save the map of a course with its skill names, positions, tiers, icons, colours, XP, mastery rules, links and layout, then start new courses from it in the course form or apply it to an existing course. Activities are never copied.
+* Template library page with a preview of each map, skill and link counts and skills per tier, linked from the map editor and the course navigation.
+* New capabilities `format/skilltree:savetemplate` and `format/skilltree:managetemplates`, the events `template_created`, `template_applied` and `template_deleted`, the table `format_skilltree_templates` and privacy support for template authors.
+
 ## 1.3.0-beta
 
 * Custom report source **Skill progress** with the entities *Skill* (name, position, tier, XP reward, mastery rule) and *Skill progress* (state, mastered, activities completed and tracked, progress percentage, XP earned, last change), joined with the course and user entities.
