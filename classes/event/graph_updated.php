@@ -28,7 +28,7 @@ namespace format_skilltree\event;
 /**
  * The skill tree of a course was saved from the editor, an import or an automatic layout.
  *
- * Other data: nodes (int), edges (int) and source (editor, import or layout).
+ * Other data: nodes (int), edges (int) and source (editor, import, layout or template).
  *
  * @package    format_skilltree
  * @author     Fliega

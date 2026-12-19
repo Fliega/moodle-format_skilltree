@@ -183,7 +183,7 @@ class manager {
      * @param int $courseid Course id.
      * @param array $nodes Node data: sectionid, posx, posy and optionally nodetier, icon, colorhex, xppoints, masteryrule.
      * @param array $edges Edge data: fromsectionid, tosectionid, edgetype, syncavailability.
-     * @param string $source What made the change: editor, import or layout.
+     * @param string $source What made the change: editor, import, layout or template.
      * @return array Lint issues that do not block saving.
      * @throws moodle_exception When the graph is invalid.
      */

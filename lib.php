@@ -50,6 +50,9 @@ class format_skilltree extends core_courseformat\base {
     /** @var string Linear milestone pathway layout. */
     public const TREEMODE_PATHWAY = 'pathway';
 
+    /** @var string Field of the new course form that names the template to start from. */
+    public const TEMPLATE_FIELD = 'skilltreetemplate';
+
     /** @var string Students start on the interactive map. */
     public const VIEW_MAP = 'map';
 
@@ -229,6 +232,33 @@ class format_skilltree extends core_courseformat\base {
     }
 
     /**
+     * Adds the template choice to the form of a new course.
+     *
+     * @param MoodleQuickForm $mform Form.
+     * @param bool $forsection Whether the form is for a section.
+     * @return array Added elements.
+     */
+    public function create_edit_form_elements(&$mform, $forsection = false) {
+        $elements = parent::create_edit_form_elements($mform, $forsection);
+        if ($forsection || $this->get_courseid()) {
+            return $elements;
+        }
+        $choices = \format_skilltree\templates::choices();
+        if (!$choices) {
+            return $elements;
+        }
+        $elements[] = $mform->addElement(
+            'select',
+            self::TEMPLATE_FIELD,
+            get_string('starttemplate', 'format_skilltree'),
+            [0 => get_string('starttemplate_none', 'format_skilltree')] + $choices
+        );
+        $mform->setType(self::TEMPLATE_FIELD, PARAM_INT);
+        $mform->addHelpButton(self::TEMPLATE_FIELD, 'starttemplate', 'format_skilltree');
+        return $elements;
+    }
+
+    /**
      * Section-level format options.
      *
      * 'skilltreesync' keeps the block of restrictions this format last wrote, so it can be replaced later
@@ -268,6 +298,11 @@ class format_skilltree extends core_courseformat\base {
         $changed = $this->update_format_options($data);
         if ($oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree') {
             \format_skilltree\manager::import_from_availability((int) $this->get_courseid());
+        }
+        $templateid = (int) ($data[self::TEMPLATE_FIELD] ?? 0);
+        if ($oldcourse === null && $templateid && $this->get_courseid()) {
+            \format_skilltree\templates::apply((int) $this->get_courseid(), $templateid);
+            $changed = true;
         }
         $this->queue_badge_issuing($before);
         return $changed;
@@ -382,14 +417,27 @@ function format_skilltree_inplace_editable($itemtype, $itemid, $newvalue) {
 }
 
 /**
- * Adds the learner progress overview to the course navigation of skill tree courses.
+ * Adds the template library and the learner progress overview to the course navigation of skill tree courses.
  *
  * @param navigation_node $navigation Course administration node.
  * @param stdClass $course Course record.
  * @param context $context Course context.
  */
 function format_skilltree_extend_navigation_course(navigation_node $navigation, stdClass $course, context $context): void {
-    if ($course->format !== 'skilltree' || !has_capability('format/skilltree:viewprogress', $context)) {
+    if ($course->format !== 'skilltree') {
+        return;
+    }
+    if (has_any_capability(['format/skilltree:managegraph', 'format/skilltree:savetemplate'], $context)) {
+        $navigation->add(
+            get_string('templatelibrary', 'format_skilltree'),
+            new moodle_url('/course/format/skilltree/templates.php', ['id' => $course->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'format_skilltree_templates',
+            new pix_icon('i/folder', '')
+        );
+    }
+    if (!has_capability('format/skilltree:viewprogress', $context)) {
         return;
     }
     $navigation->add(

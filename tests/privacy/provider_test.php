@@ -47,10 +47,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      */
     public function test_get_metadata(): void {
         $items = provider::get_metadata(new collection('format_skilltree'))->get_collection();
-        $this->assertCount(3, $items);
+        $this->assertCount(4, $items);
         $this->assertSame(provider::PREFERENCE_VIEW, $items[0]->get_name());
         $this->assertSame('format_skilltree_awards', $items[1]->get_name());
         $this->assertSame('format_skilltree_progress', $items[2]->get_name());
+        $this->assertSame('format_skilltree_templates', $items[3]->get_name());
     }
 
     /**
@@ -159,5 +160,47 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertFalse($DB->record_exists('format_skilltree_progress', ['userid' => $ben->id]));
         provider::delete_data_for_user(new approved_contextlist($anna, 'format_skilltree', [$context->id]));
         $this->assertFalse($DB->record_exists('format_skilltree_progress', ['userid' => $anna->id]));
+    }
+
+    /**
+     * Template authors are found and exported in the system context; deletion keeps the template without its author.
+     */
+    public function test_templates(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $anna = $generator->create_user(['firstname' => 'Anna', 'lastname' => 'Becker']);
+        $ben = $generator->create_user(['firstname' => 'Ben', 'lastname' => 'Walker']);
+        $system = \context_system::instance();
+        foreach ([[$anna, 'Statistik Grundlagen'], [$ben, 'Academic writing']] as [$user, $name]) {
+            $DB->insert_record('format_skilltree_templates', (object) [
+                'name' => $name,
+                'treemode' => 'dag',
+                'skillcount' => 1,
+                'data' => '{"skills":[],"links":[]}',
+                'userid' => $user->id,
+                'timecreated' => time(),
+                'timemodified' => time(),
+            ]);
+        }
+
+        $contextids = array_map('intval', provider::get_contexts_for_userid((int) $anna->id)->get_contextids());
+        $this->assertContains((int) $system->id, $contextids);
+        $userlist = new userlist($system, 'format_skilltree');
+        provider::get_users_in_context($userlist);
+        $this->assertEqualsCanonicalizing([(int) $anna->id, (int) $ben->id], array_map('intval', $userlist->get_userids()));
+
+        provider::export_user_data(new approved_contextlist($anna, 'format_skilltree', [$system->id]));
+        $data = writer::with_context($system)->get_data([
+            get_string('pluginname', 'format_skilltree'),
+            get_string('privacy:path:templates', 'format_skilltree'),
+        ]);
+        $this->assertSame('Statistik Grundlagen', $data->templates[0]['name']);
+
+        provider::delete_data_for_user(new approved_contextlist($anna, 'format_skilltree', [$system->id]));
+        $this->assertFalse($DB->record_exists('format_skilltree_templates', ['userid' => $anna->id]));
+        $this->assertSame(2, $DB->count_records('format_skilltree_templates'));
+        provider::delete_data_for_users(new approved_userlist($system, 'format_skilltree', [(int) $ben->id]));
+        $this->assertSame(2, $DB->count_records('format_skilltree_templates', ['userid' => 0]));
     }
 }

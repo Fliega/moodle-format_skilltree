@@ -27,6 +27,7 @@ namespace format_skilltree\privacy;
 
 use context;
 use context_course;
+use context_system;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\approved_contextlist;
 use core_privacy\local\request\approved_userlist;
@@ -37,7 +38,8 @@ use core_privacy\local\request\writer;
 use format_skilltree\reportbuilder\local\entities\skill;
 
 /**
- * Describes, exports and deletes the personal data the format keeps: the preferred view, earned tiers and stored skill progress.
+ * Describes, exports and deletes the personal data the format keeps: the preferred view, earned tiers,
+ * stored skill progress and the author of saved templates.
  *
  * Node and link records describe the course, not a person, so they hold no personal data.
  *
@@ -81,6 +83,11 @@ class provider implements
             'xp' => 'privacy:metadata:progress:xp',
             'timemodified' => 'privacy:metadata:progress:timemodified',
         ], 'privacy:metadata:progress');
+        $collection->add_database_table('format_skilltree_templates', [
+            'userid' => 'privacy:metadata:templates:userid',
+            'name' => 'privacy:metadata:templates:name',
+            'timecreated' => 'privacy:metadata:templates:timecreated',
+        ], 'privacy:metadata:templates');
         return $collection;
     }
 
@@ -105,6 +112,7 @@ class provider implements
      * @return contextlist
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
+        global $DB;
         $contextlist = new contextlist();
         foreach (self::TABLES as $table) {
             $sql = "SELECT ctx.id
@@ -112,6 +120,9 @@ class provider implements
                       JOIN {context} ctx ON ctx.instanceid = t.courseid AND ctx.contextlevel = :contextlevel
                      WHERE t.userid = :userid";
             $contextlist->add_from_sql($sql, ['contextlevel' => CONTEXT_COURSE, 'userid' => $userid]);
+        }
+        if ($DB->record_exists('format_skilltree_templates', ['userid' => $userid])) {
+            $contextlist->add_system_context();
         }
         return $contextlist;
     }
@@ -123,6 +134,10 @@ class provider implements
      */
     public static function get_users_in_context(userlist $userlist) {
         $context = $userlist->get_context();
+        if ($context instanceof context_system) {
+            $userlist->add_from_sql('userid', 'SELECT userid FROM {format_skilltree_templates} WHERE userid > 0', []);
+            return;
+        }
         if (!$context instanceof context_course) {
             return;
         }
@@ -146,6 +161,8 @@ class provider implements
             if ($context instanceof context_course) {
                 self::export_awards($context, $userid);
                 self::export_progress($context, $userid);
+            } else if ($context instanceof context_system) {
+                self::export_templates($context, $userid);
             }
         }
     }
@@ -208,7 +225,29 @@ class provider implements
     }
 
     /**
-     * Deletes all earned tiers and stored progress in a course context.
+     * Exports the templates the user saved.
+     *
+     * @param context_system $context System context.
+     * @param int $userid User id.
+     */
+    protected static function export_templates(context_system $context, int $userid): void {
+        global $DB;
+        $records = $DB->get_records('format_skilltree_templates', ['userid' => $userid], 'timecreated, id');
+        if (!$records) {
+            return;
+        }
+        $templates = array_values(array_map(fn(\stdClass $record): array => [
+            'name' => format_string($record->name, true, ['context' => $context]),
+            'timecreated' => transform::datetime($record->timecreated),
+        ], $records));
+        writer::with_context($context)->export_data(
+            [get_string('pluginname', 'format_skilltree'), get_string('privacy:path:templates', 'format_skilltree')],
+            (object) ['templates' => $templates]
+        );
+    }
+
+    /**
+     * Deletes all earned tiers and stored progress in a course context; in the system context, removes template authors.
      *
      * @param context $context Context.
      */
@@ -218,11 +257,14 @@ class provider implements
             foreach (self::TABLES as $table) {
                 $DB->delete_records($table, ['courseid' => $context->instanceid]);
             }
+        } else if ($context instanceof context_system) {
+            // Templates are shared with every teacher, so they stay and lose their author.
+            $DB->set_field_select('format_skilltree_templates', 'userid', 0, 'userid > 0');
         }
     }
 
     /**
-     * Deletes the earned tiers and stored progress of the user in the approved course contexts.
+     * Deletes the earned tiers and stored progress of the user, and removes them as author of templates.
      *
      * @param approved_contextlist $contextlist Approved contexts.
      */
@@ -230,6 +272,9 @@ class provider implements
         global $DB;
         $userid = (int) $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
+            if ($context instanceof context_system) {
+                $DB->set_field('format_skilltree_templates', 'userid', 0, ['userid' => $userid]);
+            }
             if (!$context instanceof context_course) {
                 continue;
             }
@@ -240,7 +285,7 @@ class provider implements
     }
 
     /**
-     * Deletes the earned tiers and stored progress of several users in a course context.
+     * Deletes the earned tiers and stored progress of several users, or removes them as authors of templates.
      *
      * @param approved_userlist $userlist Approved users.
      */
@@ -248,10 +293,17 @@ class provider implements
         global $DB;
         $context = $userlist->get_context();
         $userids = $userlist->get_userids();
-        if (!$context instanceof context_course || !$userids) {
+        if (!$userids) {
             return;
         }
         [$usql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+        if ($context instanceof context_system) {
+            $DB->set_field_select('format_skilltree_templates', 'userid', 0, "userid {$usql}", $params);
+            return;
+        }
+        if (!$context instanceof context_course) {
+            return;
+        }
         $params['courseid'] = $context->instanceid;
         foreach (self::TABLES as $table) {
             $DB->delete_records_select($table, "courseid = :courseid AND userid {$usql}", $params);

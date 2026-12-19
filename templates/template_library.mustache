@@ -1,0 +1,125 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_skilltree/template_library
+
+    Template library: save the current skill map and apply or delete saved templates.
+
+    Context variables required for this template:
+    * actionurl - Address of the library page.
+    * sesskey - Session key for the save form.
+    * cansave - Whether the user may save the map of this course.
+    * currentskills - Number of skills on the map of this course.
+    * templates - Saved templates with their preview, tiers and actions.
+
+    Example context (json):
+    {
+        "courseid": 2, "actionurl": "https://example.com/course/format/skilltree/templates.php?id=2",
+        "courseurl": "https://example.com/course/view.php?id=2", "sesskey": "abc123",
+        "cansave": true, "currentskills": 4, "hascurrentskills": true, "maxname": 255, "maxdescription": 1000,
+        "hastemplates": true, "count": 1,
+        "templates": [
+            {"id": 1, "name": "Data science foundations", "description": "Python, pandas, plots and a project.",
+                "hasdescription": true, "skillcount": 4, "linkcount": 3, "treemode": "Prerequisite graph",
+                "summary": "4 skills, 3 links", "byline": "Clara Hoffmann, 19/12/26", "canapply": true, "candelete": true,
+                "applyurl": "#", "deleteurl": "#",
+                "tiers": [{"tier": "foundation", "label": "Foundation", "count": 1}, {"tier": "core", "label": "Core", "count": 2}],
+                "preview": {"viewbox": "0 0 920 184",
+                    "nodes": [{"x": 40, "y": 40, "width": 200, "height": 104, "tier": "foundation"},
+                        {"x": 300, "y": 40, "width": 200, "height": 104, "tier": "core"}],
+                    "edges": [{"x1": 140, "y1": 92, "x2": 400, "y2": 92, "recommended": false}]
+                }
+            }
+        ]
+    }
+}}
+<div class="st-library" data-region="st-template-library">
+    <p class="st-muted mb-4">{{#str}} templatelibrary_intro, format_skilltree {{/str}}</p>
+
+    {{#cansave}}
+    <section class="st-library-save mb-4" aria-labelledby="st-library-save-title">
+        <h3 class="h5" id="st-library-save-title">{{#str}} savetemplate, format_skilltree {{/str}}</h3>
+        {{#hascurrentskills}}
+        <p class="st-muted small mb-3">{{#str}} savetemplate_help, format_skilltree, {{currentskills}} {{/str}}</p>
+        <form method="post" action="{{actionurl}}" class="st-library-form">
+            <input type="hidden" name="id" value="{{courseid}}">
+            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <div class="mb-3">
+                <label class="form-label" for="st-template-name">{{#str}} templatename, format_skilltree {{/str}}</label>
+                <input type="text" class="form-control" id="st-template-name" name="name" required maxlength="{{maxname}}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="st-template-description">{{#str}} templatedescription, format_skilltree {{/str}}</label>
+                <textarea class="form-control" id="st-template-description" name="description" rows="2" maxlength="{{maxdescription}}"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="icon fa fa-floppy-disk" aria-hidden="true"></i>{{#str}} savetemplate_button, format_skilltree {{/str}}
+            </button>
+        </form>
+        {{/hascurrentskills}}
+        {{^hascurrentskills}}
+        <p class="st-muted small mb-0">{{#str}} templatenoskills, format_skilltree {{/str}}</p>
+        {{/hascurrentskills}}
+    </section>
+    {{/cansave}}
+
+    <h3 class="h5 mb-3">{{#str}} templatescount, format_skilltree, {{count}} {{/str}}</h3>
+    {{#hastemplates}}
+    <ul class="st-library-grid list-unstyled mb-0">
+        {{#templates}}
+        <li class="st-template-card" data-template-id="{{id}}">
+            <svg class="st-template-preview" viewBox="{{preview.viewbox}}" preserveAspectRatio="xMidYMid meet" role="img"
+                aria-label="{{#str}} templatepreview, format_skilltree, {{name}} {{/str}}">
+                {{#preview.edges}}
+                <line class="st-template-edge{{#recommended}} is-recommended{{/recommended}}" x1="{{x1}}" y1="{{y1}}" x2="{{x2}}" y2="{{y2}}"></line>
+                {{/preview.edges}}
+                {{#preview.nodes}}
+                <rect class="st-template-node st-tier-{{tier}}" x="{{x}}" y="{{y}}" width="{{width}}" height="{{height}}" rx="18"></rect>
+                {{/preview.nodes}}
+            </svg>
+            <div class="st-template-body">
+                <h4 class="h6 mb-1">{{name}}</h4>
+                {{#hasdescription}}<p class="st-muted small mb-2">{{description}}</p>{{/hasdescription}}
+                <p class="small mb-2">
+                    {{summary}}
+                    <span class="st-muted">&middot; {{treemode}}</span>
+                </p>
+                <ul class="st-template-tiers list-unstyled mb-2">
+                    {{#tiers}}<li class="st-template-tier st-tier-{{tier}}">{{label}} <span class="st-template-tier-count">{{count}}</span></li>{{/tiers}}
+                </ul>
+                <p class="st-muted small mb-0">{{byline}}</p>
+            </div>
+            <div class="st-template-actions">
+                {{#canapply}}
+                <a class="btn btn-sm btn-primary" href="{{applyurl}}">{{#str}} applytemplate, format_skilltree {{/str}}</a>
+                {{/canapply}}
+                {{#candelete}}
+                <a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}} deletetemplate, format_skilltree {{/str}}</a>
+                {{/candelete}}
+            </div>
+        </li>
+        {{/templates}}
+    </ul>
+    {{/hastemplates}}
+    {{^hastemplates}}
+    <div class="st-library-empty">
+        <i class="icon fa fa-diagram-project fa-2x mb-2" aria-hidden="true"></i>
+        <p class="mb-0">{{#str}} templatesnone, format_skilltree {{/str}}</p>
+    </div>
+    {{/hastemplates}}
+</div>
