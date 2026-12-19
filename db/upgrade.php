@@ -98,5 +98,20 @@ function xmldb_format_skilltree_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121902, 'format', 'skilltree');
     }
 
+    if ($oldversion < 2026121903) {
+        // Darken the accent colours that did not reach 4.5:1 contrast with white node titles.
+        $colours = ['#16a34a' => '#15803d', '#d97706' => '#b45309', '#0d9488' => '#0f766e'];
+        $courseids = [];
+        foreach ($colours as $old => $new) {
+            $ids = $DB->get_fieldset_select('format_skilltree_nodes', 'DISTINCT courseid', 'colorhex = ?', [$old]);
+            $courseids = array_merge($courseids, $ids);
+            $DB->set_field('format_skilltree_nodes', 'colorhex', $new, ['colorhex' => $old]);
+        }
+        foreach (array_unique($courseids) as $courseid) {
+            \format_skilltree\manager::purge_cache((int) $courseid);
+        }
+        upgrade_plugin_savepoint(true, 2026121903, 'format', 'skilltree');
+    }
+
     return true;
 }

@@ -2,6 +2,13 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 2.0.0
+
+* The upgrade replaces the accent colours `#16a34a`, `#d97706` and `#0d9488` on skill nodes with `#15803d`, `#b45309` and `#0f766e`. Custom colours stored through the web service are left alone.
+* New methods `\format_skilltree\templates::export()`, `export_filename()` and `import()`, the constants `FILE_FORMAT` and `MAX_IMPORT_BYTES`, and the event `\format_skilltree\event\template_imported`.
+* Template files use the format marker `format_skilltree_template` and data version 1. Files from a newer data version are refused with a message to update the plugin.
+* New Behat context `behat_format_skilltree` with the page names `format_skilltree > Templates` and `format_skilltree > Progress`.
+
 ## 1.4.0-beta
 
 * New table `format_skilltree_templates`, created by the upgrade, and the capabilities `format/skilltree:savetemplate` (course) and `format/skilltree:managetemplates` (site).

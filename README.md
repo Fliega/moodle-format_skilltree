@@ -6,7 +6,7 @@
 
 `format_skilltree` turns the course page into a map of skills. Each course section is a skill node, and prerequisite links between nodes decide when a skill unlocks. Unlocking uses Moodle's own activity completion and access restrictions, so the gradebook, the course index, reports and the Moodle app keep working as usual.
 
-The plugin is in beta. It provides the course format, its settings, the prerequisite engine, the sync with Moodle access restrictions, the skill map for students, the map editor for teachers and a Skills tab in the Moodle App, with PHPUnit and Behat coverage on Moodle 4.5 to 5.3.
+Version 2.0.0 is the first stable release. It provides the course format, its settings, the prerequisite engine, the sync with Moodle access restrictions, the skill map for students, the map editor for teachers, the learner progress overview, tier achievements with badges, skill map templates that move between sites, a custom report source and a Skills tab in the Moodle App, with PHPUnit and Behat coverage on Moodle 4.5 to 5.3 and main.
 
 ## Screenshots
 
@@ -62,6 +62,8 @@ A template keeps the structure of a skill map so that other courses can start fr
 * **Start a new course:** when you create a course in this format, choose a template under *Course format > Start from a skill map template*. The course gets one section per skill, named and placed as in the template.
 * **Apply to an existing course:** choose **Apply template** in the library. The skills go onto the first sections of the course and sections are added when there are not enough. Section names you set yourself are kept, empty ones are filled in, and the links and layout of the map are replaced.
 
+* **Move between sites:** choose **Export** on a template card to download it as a JSON file, and **Import a template file** in the library of another site to add it there. The file holds the template name, description and map only, with no user, course or section ids. Every value is checked on import as if it had been entered in the map editor.
+
 Each template card shows a preview of the map, the number of skills and links, the layout and the skills per tier. Authors can delete their own templates; managers can delete any.
 
 ## Custom reports
@@ -87,7 +89,7 @@ The site setting *Days before a learner counts as stuck* (default 14) applies to
 
 * `format/skilltree:managegraph`: arrange the skill tree and its prerequisite links (editing teachers and managers by default).
 * `format/skilltree:viewprogress`: view the learner progress overview (teachers, editing teachers and managers by default).
-* `format/skilltree:savetemplate`: save the skill map of a course as a template and delete your own templates (editing teachers and managers by default). Applying a template needs `format/skilltree:managegraph`.
+* `format/skilltree:savetemplate`: save the skill map of a course as a template, import template files and delete your own templates (editing teachers and managers by default). Applying a template needs `format/skilltree:managegraph`.
 * `format/skilltree:managetemplates`: delete any template (managers by default, site level).
 
 ## How prerequisites work
@@ -116,16 +118,20 @@ Skill, link and template records describe courses, not people. The format stores
 
 ## Testing
 
-PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output, the learner progress overview, tier achievements with badges, the stored progress and the custom report source, skill map templates, privacy and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, saving the map in the editor and the learner progress overview. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
+PHPUnit covers the graph engine, the restriction sync, the web services, backup and restore, the course page output, the learner progress overview, tier achievements with badges, the stored progress and the custom report source, skill map templates, privacy and the Moodle App view. Behat scenarios cover the skill drawer, the map and list toggle, saving the map in the editor, the learner progress overview, the template library with saving, applying, deleting and importing, and the custom report source, with axe accessibility checks. Both run in CI for every pull request on Moodle 4.5 through 5.3 and main.
 
 ## Contributing and support
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [SECURITY.md](SECURITY.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Notes for upgrades between releases are in [UPGRADING.md](UPGRADING.md).
 
+## Accessibility
+
+The format targets WCAG 2.2 AA. Every skill on the map is a button reachable with the keyboard, the structured list offers the same content as a nested outline for screen readers and small screens, and node titles, state pills and muted text meet a 4.5:1 contrast ratio, including the accent colours offered in the editor. Link handles in the map editor have a 24 pixel target, focus is always visible, and animations stop when the system asks for reduced motion. The pages of the format are checked with axe in Behat.
+
 ## Roadmap
 
 * Skill progress block for the dashboard
-* Import and export of skill map templates between sites
+* Learner-facing skill certificates per tier
 
 ## License
 

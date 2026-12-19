@@ -14,10 +14,10 @@
 .format-skilltree .st-library {
     --st-surface: var(--bs-body-bg, Canvas);
     --st-text: var(--bs-body-color, CanvasText);
-    --st-muted: var(--bs-secondary-color, #6c757d);
+    --st-muted: color-mix(in srgb, var(--bs-secondary-color, #6c757d) 80%, var(--bs-body-color, #1d2125));
     --st-border: var(--bs-border-color, #dee2e6);
     --st-tint: var(--bs-tertiary-bg, rgba(108, 117, 125, .08));
-    --st-mastered: #16a34a;
+    --st-mastered: #15803d;
     --st-progress: #4f46e5;
     --st-available: #2563eb;
     --st-locked: #64748b;
@@ -413,33 +413,55 @@
 .format-skilltree .st-port {
     position: absolute;
     top: calc(50% + 8px);
-    width: 14px;
-    height: 14px;
+    width: 36px;
+    height: 36px;
     padding: 0;
-    border: 2px solid var(--st-edge-color);
+    border: 0;
     border-radius: 50%;
-    background: var(--st-surface);
+    background: transparent;
     transform: translateY(-50%);
     cursor: crosshair;
     z-index: 2;
 }
 
+/* The hit area stays large enough for touch and pointer users (WCAG 2.5.8); the dot is drawn inside it. */
+.format-skilltree .st-port::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--st-edge-color);
+    border-radius: 50%;
+    background: var(--st-surface);
+    transform: translate(-50%, -50%);
+    transition: transform .15s ease;
+}
+
 .format-skilltree .st-port-in {
-    left: -7px;
+    left: -18px;
 }
 
 .format-skilltree .st-port-out {
-    right: -7px;
+    right: -18px;
+}
+
+.format-skilltree .st-port-out::before {
     border-color: var(--st-progress);
     background: var(--st-progress);
 }
 
-.format-skilltree .st-port:hover,
-.format-skilltree .st-port:focus-visible,
-.format-skilltree .st-wiring .st-port-in {
-    transform: translateY(-50%) scale(1.3);
+.format-skilltree .st-port:hover::before,
+.format-skilltree .st-port:focus-visible::before,
+.format-skilltree .st-wiring .st-port-in::before {
+    transform: translate(-50%, -50%) scale(1.3);
     border-color: var(--st-progress);
-    outline: none;
+}
+
+.format-skilltree .st-port:focus-visible {
+    outline: 3px solid var(--st-focus);
+    outline-offset: -6px;
 }
 
 .format-skilltree .st-node-item.is-wiring .st-node {
@@ -943,6 +965,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .format-skilltree .st-node,
+    .format-skilltree .st-port::before,
     .format-skilltree .st-panel {
         transition: none;
         animation: none;
@@ -1218,6 +1241,28 @@
     border: 1px solid var(--st-border);
     border-radius: var(--st-radius);
     background: var(--st-surface);
+}
+
+.format-skilltree .st-library-import {
+    max-width: 44rem;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius);
+    background: var(--st-surface);
+}
+
+.format-skilltree .st-library-import > summary {
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+    border-radius: var(--st-radius);
+}
+
+.format-skilltree .st-library-import > summary:focus-visible {
+    outline: 3px solid var(--st-focus);
+    outline-offset: 2px;
+}
+
+.format-skilltree .st-library-import-body {
+    padding: 0 1.25rem 1.25rem;
 }
 
 .format-skilltree .st-library-grid {

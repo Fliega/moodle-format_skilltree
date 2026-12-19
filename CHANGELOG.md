@@ -2,6 +2,15 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 2.0.0
+
+First stable release.
+
+* Skill map templates move between sites: **Export** downloads a template as a JSON file without user, course or section ids, and **Import a template file** in the library adds it on another site after checking every value. New event `template_imported`.
+* Accessibility pass to WCAG 2.2 AA: darker mastered state and accent colours (green, amber and teal) so that white node titles reach 4.5:1, stronger muted text on tinted cards, 24 pixel targets for the link handles in the map editor, template actions that name their template for screen readers, and reduced motion for the link handles. The upgrade moves nodes that use the old accent colours to the new ones.
+* Behat scenarios for the template library (save, apply, delete permissions and import) and the custom report source, with axe accessibility checks; page names `format_skilltree > Templates` and `format_skilltree > Progress` for Behat.
+* Maturity set to stable.
+
 ## 1.4.0-beta
 
 * Skill map templates: save the map of a course with its skill names, positions, tiers, icons, colours, XP, mastery rules, links and layout, then start new courses from it in the course form or apply it to an existing course. Activities are never copied.
