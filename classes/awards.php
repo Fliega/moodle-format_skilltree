@@ -104,9 +104,10 @@ class awards {
      *
      * @param stdClass $course Course record.
      * @param int $userid Learner id.
+     * @param array|null $states States per section id when already measured, null to measure them here.
      * @return string[] Tiers awarded by this call.
      */
-    public static function check_user(stdClass $course, int $userid): array {
+    public static function check_user(stdClass $course, int $userid, ?array $states = null): array {
         global $DB;
         if ($course->format !== 'skilltree' || !$userid) {
             return [];
@@ -116,7 +117,7 @@ class awards {
         if (!$tiersections) {
             return [];
         }
-        $states = progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
+        $states = $states ?? progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
         $earned = $DB->get_records_menu(
             'format_skilltree_awards',
             ['courseid' => $course->id, 'userid' => $userid],

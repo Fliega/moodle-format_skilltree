@@ -2,6 +2,12 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 1.3.0-beta
+
+* Custom report source **Skill progress** with the entities *Skill* (name, position, tier, XP reward, mastery rule) and *Skill progress* (state, mastered, activities completed and tracked, progress percentage, XP earned, last change), joined with the course and user entities.
+* Stored progress per learner and skill in the new table `format_skilltree_progress`, refreshed when completion or grades change and by the ad hoc task `\format_skilltree\task\refresh_progress` when the map, the activities or the enrolments change and after a restore. The upgrade queues the task for every course that uses the format.
+* Privacy support for the stored progress.
+
 ## 1.2.0-beta
 
 * Tier achievements: learners master a tier when every skill of it is mastered. The status strip shows a medal per tier and the learner progress overview and its download list the mastered tiers.
