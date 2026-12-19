@@ -82,6 +82,7 @@ class template_library implements renderable, templatable {
             $item['candelete'] = templates::can_delete($template, $context, (int) $USER->id);
             $item['applyurl'] = (new moodle_url($baseurl, ['action' => 'apply', 'template' => $template->id]))->out(false);
             $item['deleteurl'] = (new moodle_url($baseurl, ['action' => 'delete', 'template' => $template->id]))->out(false);
+            $item['exporturl'] = (new moodle_url($baseurl, ['action' => 'export', 'template' => $template->id]))->out(false);
             $items[] = $item;
         }
         return [

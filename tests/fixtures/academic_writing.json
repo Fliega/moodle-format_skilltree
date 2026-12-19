@@ -1,0 +1,19 @@
+{
+    "format": "format_skilltree_template",
+    "version": 1,
+    "name": "Academic writing pathway",
+    "description": "From research questions to a submitted term paper.",
+    "treemode": "dag",
+    "skills": [
+        {"name": "Research questions", "posx": 40, "posy": 40, "nodetier": "foundation", "icon": "", "colorhex": "", "xppoints": 50, "masteryrule": null},
+        {"name": "Literature search", "posx": 300, "posy": 40, "nodetier": "core", "icon": "", "colorhex": "#0f766e", "xppoints": 100, "masteryrule": null},
+        {"name": "Citing sources", "posx": 300, "posy": 200, "nodetier": "core", "icon": "", "colorhex": "", "xppoints": 100, "masteryrule": null},
+        {"name": "Term paper", "posx": 560, "posy": 120, "nodetier": "capstone", "icon": "", "colorhex": "", "xppoints": 250, "masteryrule": {"type": "grade", "min": 60}}
+    ],
+    "links": [
+        {"from": 0, "to": 1, "edgetype": "and", "syncavailability": 1},
+        {"from": 0, "to": 2, "edgetype": "and", "syncavailability": 1},
+        {"from": 1, "to": 3, "edgetype": "and", "syncavailability": 1},
+        {"from": 2, "to": 3, "edgetype": "recommended", "syncavailability": 0}
+    ]
+}

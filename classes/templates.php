@@ -31,6 +31,7 @@ use context_system;
 use format_skilltree\event\template_applied;
 use format_skilltree\event\template_created;
 use format_skilltree\event\template_deleted;
+use format_skilltree\event\template_imported;
 use moodle_exception;
 use stdClass;
 
@@ -67,6 +68,12 @@ class templates {
 
     /** @var int Version of the stored data format. */
     public const DATA_VERSION = 1;
+
+    /** @var string Marker of an exported template file. */
+    public const FILE_FORMAT = 'format_skilltree_template';
+
+    /** @var int Largest template file accepted for import, in bytes. */
+    public const MAX_IMPORT_BYTES = 1048576;
 
     /**
      * Regular sections of a course from number 1 on, in course order: no hub and no delegated sections.
@@ -146,7 +153,6 @@ class templates {
      * @throws moodle_exception When the name is empty or the map has no skills.
      */
     public static function save(int $courseid, string $name, string $description, int $userid): int {
-        global $DB;
         $name = \core_text::substr(trim(clean_param($name, PARAM_TEXT)), 0, self::MAX_NAME);
         $description = \core_text::substr(trim(clean_param($description, PARAM_TEXT)), 0, self::MAX_DESCRIPTION);
         if ($name === '') {
@@ -156,24 +162,165 @@ class templates {
         if (!$data['skills']) {
             throw new moodle_exception('templatenoskills', 'format_skilltree');
         }
-        $now = time();
-        $id = (int) $DB->insert_record(self::TABLE, (object) [
-            'name' => $name,
-            'description' => $description,
-            'treemode' => $data['treemode'],
-            'skillcount' => count($data['skills']),
-            'data' => json_encode($data),
-            'courseid' => $courseid,
-            'userid' => $userid,
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
+        $id = self::insert($data, $name, $description, $courseid, $userid);
         template_created::create([
             'context' => context_course::instance($courseid),
             'objectid' => $id,
             'other' => ['skills' => count($data['skills'])],
         ])->trigger();
         return $id;
+    }
+
+    /**
+     * Stores a template.
+     *
+     * @param array $data Template data with treemode, skills and links.
+     * @param string $name Cleaned name.
+     * @param string $description Cleaned description.
+     * @param int $courseid Course the template comes from or was imported in.
+     * @param int $userid Author.
+     * @return int Template id.
+     */
+    protected static function insert(array $data, string $name, string $description, int $courseid, int $userid): int {
+        global $DB;
+        $now = time();
+        return (int) $DB->insert_record(self::TABLE, (object) [
+            'name' => $name,
+            'description' => $description,
+            'treemode' => $data['treemode'],
+            'skillcount' => count($data['skills']),
+            'data' => json_encode(['version' => self::DATA_VERSION] + $data),
+            'courseid' => $courseid,
+            'userid' => $userid,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+    }
+
+    /**
+     * Portable copy of a template for another site.
+     *
+     * The file holds the name, description and map of the template. It carries no user, course or
+     * section ids, so it can be imported anywhere.
+     *
+     * @param stdClass $template Template record.
+     * @return string JSON document.
+     */
+    public static function export(stdClass $template): string {
+        $data = self::decode($template);
+        return json_encode([
+            'format' => self::FILE_FORMAT,
+            'version' => self::DATA_VERSION,
+            'name' => (string) $template->name,
+            'description' => (string) $template->description,
+            'treemode' => $data['treemode'],
+            'skills' => $data['skills'],
+            'links' => $data['links'],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * File name of an exported template.
+     *
+     * @param stdClass $template Template record.
+     * @return string
+     */
+    public static function export_filename(stdClass $template): string {
+        $slug = trim(preg_replace('/[^a-z0-9]+/', '-', \core_text::strtolower((string) $template->name)), '-');
+        return 'skillmap-' . ($slug === '' ? (int) $template->id : \core_text::substr($slug, 0, 60)) . '.json';
+    }
+
+    /**
+     * Imports a template file exported from this or another site.
+     *
+     * Every value is cleaned as if it came from the map editor; links that point to missing skills
+     * are dropped.
+     *
+     * @param string $content File content.
+     * @param int $courseid Course the import is made from.
+     * @param int $userid User importing the template.
+     * @return int Template id.
+     * @throws moodle_exception When the file is not a template, comes from a newer version or has no skills.
+     */
+    public static function import(string $content, int $courseid, int $userid): int {
+        $file = strlen($content) <= self::MAX_IMPORT_BYTES ? json_decode($content, true) : null;
+        if (!is_array($file) || ($file['format'] ?? '') !== self::FILE_FORMAT) {
+            throw new moodle_exception('templateimportinvalid', 'format_skilltree');
+        }
+        if ((int) ($file['version'] ?? 0) > self::DATA_VERSION) {
+            throw new moodle_exception('templateimportversion', 'format_skilltree');
+        }
+        $name = \core_text::substr(trim(clean_param((string) ($file['name'] ?? ''), PARAM_TEXT)), 0, self::MAX_NAME);
+        $description = \core_text::substr(
+            trim(clean_param((string) ($file['description'] ?? ''), PARAM_TEXT)),
+            0,
+            self::MAX_DESCRIPTION
+        );
+        if ($name === '') {
+            throw new moodle_exception('templatenamerequired', 'format_skilltree');
+        }
+        $data = self::decode((object) ['data' => json_encode($file)]);
+        $data['skills'] = array_map([self::class, 'clean_skill'], $data['skills']);
+        $data['links'] = self::clean_links($data['links']);
+        if (!$data['skills']) {
+            throw new moodle_exception('templatenoskills', 'format_skilltree');
+        }
+        $id = self::insert($data, $name, $description, $courseid, $userid);
+        template_imported::create([
+            'context' => context_course::instance($courseid),
+            'objectid' => $id,
+            'other' => ['skills' => count($data['skills'])],
+        ])->trigger();
+        return $id;
+    }
+
+    /**
+     * Cleans one skill of an imported template.
+     *
+     * @param array $skill Raw skill.
+     * @return array Skill with name, position, tier, icon, colour, XP and mastery rule.
+     */
+    protected static function clean_skill(array $skill): array {
+        $node = manager::clean_node([
+            'posx' => $skill['posx'] ?? 0,
+            'posy' => $skill['posy'] ?? 0,
+            'nodetier' => $skill['nodetier'] ?? 'core',
+            'icon' => is_scalar($skill['icon'] ?? null) ? (string) $skill['icon'] : '',
+            'colorhex' => is_scalar($skill['colorhex'] ?? null) ? (string) $skill['colorhex'] : '',
+            'xppoints' => $skill['xppoints'] ?? 0,
+            'masteryrule' => $skill['masteryrule'] ?? null,
+        ]);
+        $name = is_scalar($skill['name'] ?? null) ? (string) $skill['name'] : '';
+        return [
+            'name' => \core_text::substr(trim(clean_param($name, PARAM_TEXT)), 0, 255),
+            'posx' => (int) $node->posx,
+            'posy' => (int) $node->posy,
+            'nodetier' => (string) $node->nodetier,
+            'icon' => (string) ($node->icon ?? ''),
+            'colorhex' => (string) ($node->colorhex ?? ''),
+            'xppoints' => (int) $node->xppoints,
+            'masteryrule' => $node->masteryrule ? json_decode($node->masteryrule, true) : null,
+        ];
+    }
+
+    /**
+     * Cleans the links of an imported template: one link per pair of skills.
+     *
+     * @param array $links Links with valid from and to indexes.
+     * @return array
+     */
+    protected static function clean_links(array $links): array {
+        $clean = [];
+        foreach ($links as $link) {
+            $edge = manager::clean_edge($link);
+            $clean[$link['from'] . '-' . $link['to']] = [
+                'from' => (int) $link['from'],
+                'to' => (int) $link['to'],
+                'edgetype' => $edge->edgetype,
+                'syncavailability' => (int) $edge->syncavailability,
+            ];
+        }
+        return array_values($clean);
     }
 
     /**

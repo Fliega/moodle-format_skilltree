@@ -78,15 +78,15 @@ class skillmap {
         'fa-shield-halved', 'fa-gears', 'fa-lightbulb', 'fa-star', 'fa-flag-checkered', 'fa-users',
     ];
 
-    /** @var string[] Accent colours offered in the editor, by language string suffix. */
+    /** @var string[] Accent colours offered in the editor, by language string suffix; all reach 4.5:1 with white text. */
     public const COLOURS = [
         'blue' => '#2563eb',
-        'green' => '#16a34a',
-        'amber' => '#d97706',
+        'green' => '#15803d',
+        'amber' => '#b45309',
         'purple' => '#9333ea',
         'indigo' => '#4f46e5',
         'rose' => '#e11d48',
-        'teal' => '#0d9488',
+        'teal' => '#0f766e',
     ];
 
     /** @var string[] Status icon of each node state. */

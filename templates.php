@@ -24,10 +24,12 @@
  */
 
 use core\output\notification;
+use format_skilltree\form\import_template;
 use format_skilltree\output\template_library;
 use format_skilltree\templates;
 
 require(__DIR__ . '/../../../config.php');
+require_once($CFG->libdir . '/filelib.php');
 
 $id = required_param('id', PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
@@ -61,6 +63,26 @@ if ($action === 'save') {
     $description = optional_param('description', '', PARAM_TEXT);
     templates::save((int) $course->id, $name, $description, (int) $USER->id);
     redirect($url, get_string('templatesaved', 'format_skilltree'), null, notification::NOTIFY_SUCCESS);
+}
+
+$importform = null;
+if (has_capability('format/skilltree:savetemplate', $context)) {
+    $importform = new import_template($url->out(false), ['courseid' => (int) $course->id]);
+    if ($importform->get_data()) {
+        try {
+            $newid = templates::import((string) $importform->get_file_content('templatefile'), (int) $course->id, (int) $USER->id);
+            $imported = $DB->get_field(templates::TABLE, 'name', ['id' => $newid]);
+            $message = get_string('templateimported', 'format_skilltree', format_string($imported));
+            redirect($url, $message, null, notification::NOTIFY_SUCCESS);
+        } catch (moodle_exception $e) {
+            redirect($url, $e->getMessage(), null, notification::NOTIFY_ERROR);
+        }
+    }
+}
+
+if ($action === 'export') {
+    $template = $DB->get_record(templates::TABLE, ['id' => $templateid], '*', MUST_EXIST);
+    send_file(templates::export($template), templates::export_filename($template), 0, 0, true, true, 'application/json');
 }
 
 if ($action === 'apply' || $action === 'delete') {
@@ -99,5 +121,8 @@ if ($action === 'apply' || $action === 'delete') {
 echo $OUTPUT->header();
 echo $OUTPUT->heading($title);
 $library = new template_library($course);
-echo $OUTPUT->render_from_template('format_skilltree/template_library', $library->export_for_template($OUTPUT));
+$data = $library->export_for_template($OUTPUT);
+$data['canimport'] = $importform !== null;
+$data['importform'] = $importform ? $importform->render() : '';
+echo $OUTPUT->render_from_template('format_skilltree/template_library', $data);
 echo $OUTPUT->footer();

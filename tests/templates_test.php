@@ -31,6 +31,7 @@ use format_skilltree\output\template_library;
  * @covers     \format_skilltree\event\template_created
  * @covers     \format_skilltree\event\template_applied
  * @covers     \format_skilltree\event\template_deleted
+ * @covers     \format_skilltree\event\template_imported
  * @covers     \format_skilltree
  */
 final class templates_test extends \advanced_testcase {
@@ -259,5 +260,109 @@ final class templates_test extends \advanced_testcase {
         $this->assertSame([false, true], array_column($card['preview']['edges'], 'recommended'));
         $this->assertSame('0 0 800 324', $card['preview']['viewbox']);
         $this->assertSame(40, $card['preview']['nodes'][0]['x']);
+    }
+
+    /**
+     * An exported template imports into another site with the same map and without any ids.
+     */
+    public function test_export_import_round_trip(): void {
+        global $DB;
+        $id = $this->save_template();
+        $template = $DB->get_record(templates::TABLE, ['id' => $id]);
+        $json = templates::export($template);
+        $this->assertSame('skillmap-data-science-foundations.json', templates::export_filename($template));
+
+        $file = json_decode($json, true);
+        $this->assertSame(templates::FILE_FORMAT, $file['format']);
+        $this->assertSame('Data science foundations', $file['name']);
+        $this->assertArrayNotHasKey('userid', $file);
+        $this->assertArrayNotHasKey('courseid', $file);
+
+        $target = $this->getDataGenerator()->create_course(['format' => 'skilltree', 'numsections' => 0]);
+        $sink = $this->redirectEvents();
+        $newid = templates::import($json, (int) $target->id, (int) $this->teacher->id);
+        $imported = array_values(array_filter($sink->get_events(), fn($e): bool => $e instanceof event\template_imported));
+        $sink->close();
+        $this->assertCount(1, $imported);
+        $this->assertSame(3, $imported[0]->other['skills']);
+
+        $copy = $DB->get_record(templates::TABLE, ['id' => $newid]);
+        $this->assertSame('Data science foundations', $copy->name);
+        $this->assertSame(3, (int) $copy->skillcount);
+        $this->assertSame((int) $target->id, (int) $copy->courseid);
+        $this->assertSame(templates::decode($template), templates::decode($copy));
+
+        $this->assertSame(3, templates::apply((int) $target->id, $newid));
+        $this->assertSame('tracks', manager::tree_mode((int) $target->id));
+    }
+
+    /**
+     * Imported values are cleaned like editor input; broken and duplicate links are dropped.
+     */
+    public function test_import_cleans_values(): void {
+        global $DB;
+        $file = json_decode(file_get_contents(__DIR__ . '/fixtures/academic_writing.json'), true);
+        $file['name'] = '<b>Academic writing pathway</b>';
+        $file['treemode'] = 'spiral';
+        $file['skills'][0] += ['extra' => 'ignored'];
+        $file['skills'][1]['nodetier'] = 'legendary';
+        $file['skills'][1]['colorhex'] = 'red';
+        $file['skills'][2]['xppoints'] = 999999999;
+        $file['skills'][2]['posx'] = -50;
+        $file['skills'][3]['icon'] = '<script>';
+        $file['skills'][] = 'not a skill';
+        $file['links'][] = ['from' => 0, 'to' => 1, 'edgetype' => 'or'];
+        $file['links'][] = ['from' => 2, 'to' => 9];
+        $file['links'][] = ['from' => 3, 'to' => 3];
+
+        $id = templates::import(json_encode($file), (int) $this->course->id, (int) $this->teacher->id);
+        $template = $DB->get_record(templates::TABLE, ['id' => $id]);
+        $data = templates::decode($template);
+
+        $this->assertSame('Academic writing pathway', $template->name);
+        $this->assertSame('dag', $data['treemode']);
+        $this->assertCount(4, $data['skills']);
+        $this->assertArrayNotHasKey('extra', $data['skills'][0]);
+        $this->assertSame('core', $data['skills'][1]['nodetier']);
+        $this->assertSame('', $data['skills'][1]['colorhex']);
+        $this->assertSame(manager::MAX_XP, $data['skills'][2]['xppoints']);
+        $this->assertSame(0, $data['skills'][2]['posx']);
+        $this->assertSame('script', $data['skills'][3]['icon']);
+        $this->assertSame(['type' => 'grade', 'min' => 60], array_intersect_key(
+            $data['skills'][3]['masteryrule'],
+            ['type' => 0, 'min' => 0]
+        ));
+        $this->assertCount(4, $data['links']);
+        $this->assertSame('or', $data['links'][0]['edgetype']);
+    }
+
+    /**
+     * Files that are not templates, come from a newer version or hold no skills are refused.
+     *
+     * @dataProvider invalid_import_provider
+     * @param string $content File content.
+     * @param string $error Expected error string.
+     */
+    public function test_import_rejects(string $content, string $error): void {
+        $this->expectExceptionMessage(get_string($error, 'format_skilltree'));
+        templates::import($content, (int) $this->course->id, (int) $this->teacher->id);
+    }
+
+    /**
+     * Invalid template files.
+     *
+     * @return array
+     */
+    public static function invalid_import_provider(): array {
+        $valid = ['format' => 'format_skilltree_template', 'version' => 1, 'name' => 'Statistik I',
+            'skills' => [['name' => 'Deskriptive Statistik']], 'links' => []];
+        return [
+            'not json' => ['Matrikelnummer;Name', 'templateimportinvalid'],
+            'other json' => [json_encode(['name' => 'Statistik I']), 'templateimportinvalid'],
+            'newer version' => [json_encode(['version' => 99] + $valid), 'templateimportversion'],
+            'no name' => [json_encode(['name' => ' '] + $valid), 'templatenamerequired'],
+            'no skills' => [json_encode(['skills' => []] + $valid), 'templatenoskills'],
+            'too large' => [json_encode($valid) . str_repeat(' ', 1048576), 'templateimportinvalid'],
+        ];
     }
 }
