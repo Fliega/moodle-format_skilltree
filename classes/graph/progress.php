@@ -149,6 +149,8 @@ class progress {
     /**
      * Average grade of the graded activities in a section, as a percentage.
      *
+     * Hidden grades do not count until they are released, because the state of the skill would give them away.
+     *
      * @param stdClass $course Course record.
      * @param course_modinfo $modinfo Course module info.
      * @param int $sectionid Section id.
@@ -160,7 +162,8 @@ class progress {
         foreach (self::section_cms($modinfo, $sectionid) as $cm) {
             $grades = grade_get_grades($course->id, 'mod', $cm->modname, $cm->instance, $userid);
             foreach ($grades->items ?? [] as $item) {
-                $grade = $item->grades[$userid]->grade ?? null;
+                $entry = $item->grades[$userid] ?? null;
+                $grade = $entry && empty($entry->hidden) && empty($item->hidden) ? $entry->grade : null;
                 $range = (float) $item->grademax - (float) $item->grademin;
                 if ($grade !== null && $range > 0) {
                     $percents[] = 100 * ((float) $grade - (float) $item->grademin) / $range;
@@ -296,7 +299,7 @@ class progress {
     }
 
     /**
-     * Average grade percentage per learner and section, for sections with a grade mastery rule.
+     * Average grade percentage per learner and section, for sections with a grade mastery rule. Hidden grades do not count.
      *
      * @param stdClass $course Course record.
      * @param course_modinfo $modinfo Course module info.
@@ -316,8 +319,8 @@ class progress {
             [$usql, $uparams] = $DB->get_in_or_equal($chunk, SQL_PARAMS_NAMED, 'u');
             $rs = $DB->get_recordset_select(
                 'grade_grades',
-                "itemid {$isql} AND userid {$usql} AND finalgrade IS NOT NULL",
-                $iparams + $uparams,
+                "itemid {$isql} AND userid {$usql} AND finalgrade IS NOT NULL AND hidden <> 1 AND hidden <= :now",
+                $iparams + $uparams + ['now' => time()],
                 '',
                 'id, itemid, userid, finalgrade'
             );
@@ -334,7 +337,7 @@ class progress {
     }
 
     /**
-     * Grade items of the activities in sections with a grade mastery rule.
+     * Grade items of the activities in sections with a grade mastery rule, without hidden ones.
      *
      * @param stdClass $course Course record.
      * @param course_modinfo $modinfo Course module info.
@@ -356,9 +359,10 @@ class progress {
             return [];
         }
         $items = [];
-        $rs = $DB->get_recordset(
+        $rs = $DB->get_recordset_select(
             'grade_items',
-            ['courseid' => $course->id, 'itemtype' => 'mod'],
+            'courseid = :courseid AND itemtype = :itemtype AND hidden <> 1 AND hidden <= :now',
+            ['courseid' => $course->id, 'itemtype' => 'mod', 'now' => time()],
             '',
             'id, itemmodule, iteminstance, grademin, grademax'
         );

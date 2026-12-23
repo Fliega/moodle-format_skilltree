@@ -205,4 +205,38 @@ final class progress_overview_test extends \advanced_testcase {
         $this->assertInstanceOf(\format_skilltree\event\progress_viewed::class, $events[0]);
         $this->assertStringContainsString('progress.php', $events[0]->get_url()->out(false));
     }
+
+    /**
+     * With separate groups a teacher only sees the own groups, and nobody without a group.
+     */
+    public function test_separate_groups(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $DB->set_field('course', 'groupmode', SEPARATEGROUPS, ['id' => $this->course->id]);
+        rebuild_course_cache($this->course->id, true);
+        $course = get_course($this->course->id);
+        $group = $generator->create_group(['courseid' => $course->id]);
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $this->learners['stuck']->id]);
+        $nogroup = $generator->create_and_enrol($course, 'teacher');
+        $tutor = $generator->create_and_enrol($course, 'teacher');
+        $generator->create_group_member(['groupid' => $group->id, 'userid' => $tutor->id]);
+        $editor = $generator->create_and_enrol($course, 'editingteacher');
+
+        $this->setUser($nogroup);
+        $groupid = progress_overview::visible_group($course);
+        $this->assertSame(progress_overview::NO_GROUP, $groupid);
+        $overview = new progress_overview($course, $groupid);
+        $this->assertSame([], $overview->compute()['learners']);
+        $this->assertSame([], $overview->download_rows()['rows']);
+
+        $this->setUser($tutor);
+        $groupid = progress_overview::visible_group($course);
+        $this->assertSame((int) $group->id, $groupid);
+        $overview = new progress_overview($course, $groupid);
+        $this->assertSame([(int) $this->learners['stuck']->id], array_keys($overview->compute()['learners']));
+
+        $this->setUser($editor);
+        $this->assertSame(0, progress_overview::visible_group($course));
+        $this->assertCount(3, (new progress_overview($course, 0))->compute()['learners']);
+    }
 }

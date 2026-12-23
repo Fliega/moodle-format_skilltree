@@ -16,6 +16,7 @@
 
 namespace format_skilltree;
 
+use format_skilltree\graph\progress;
 use format_skilltree\output\skillmap;
 
 /**
@@ -215,5 +216,64 @@ final class awards_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('format_skilltree_awards', ['courseid' => $this->course->id]));
         manager::delete_course_data((int) $this->course->id);
         $this->assertFalse($DB->record_exists('format_skilltree_awards', ['courseid' => $this->course->id]));
+    }
+
+    /**
+     * Data for test_hidden_grades.
+     *
+     * @return array[]
+     */
+    public static function hidden_grades_provider(): array {
+        return [
+            'visible' => ['', 0, true],
+            'hidden grade' => ['grade_grades', 1, false],
+            'hidden item' => ['grade_items', 1, false],
+            'grade hidden until later' => ['grade_grades', DAYSECS, false],
+            'item hidden until later' => ['grade_items', DAYSECS, false],
+            'grade released' => ['grade_grades', -DAYSECS, true],
+        ];
+    }
+
+    /**
+     * A hidden grade does not master a skill or a tier before it is released.
+     *
+     * @dataProvider hidden_grades_provider
+     * @param string $table Table with the hidden flag, empty for none.
+     * @param int $hidden 1 for hidden, otherwise seconds from now until the release.
+     * @param bool $mastered Whether the skill counts as mastered.
+     */
+    public function test_hidden_grades(string $table, int $hidden, bool $mastered): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/gradelib.php');
+        $generator = $this->getDataGenerator();
+        $courseid = (int) $this->course->id;
+        $userid = (int) $this->student->id;
+        $assign = $generator->create_module('assign', ['course' => $courseid, 'section' => 1, 'grade' => 100]);
+        $DB->set_field('format_skilltree_nodes', 'masteryrule', '{"type":"grade","min":80}', [
+            'courseid' => $courseid,
+            'sectionid' => $this->sections[1],
+        ]);
+        manager::purge_cache($courseid);
+
+        $sink = $this->redirectEvents();
+        grade_update('mod/assign', $courseid, 'mod', 'assign', $assign->id, 0, ['userid' => $userid, 'rawgrade' => 95]);
+        $sink->close();
+        $itemid = $DB->get_field('grade_items', 'id', ['itemmodule' => 'assign', 'iteminstance' => $assign->id], MUST_EXIST);
+        if ($table !== '') {
+            $where = $table === 'grade_items' ? ['id' => $itemid] : ['itemid' => $itemid, 'userid' => $userid];
+            $DB->set_field($table, 'hidden', $hidden === 1 ? 1 : time() + $hidden, $where);
+        }
+
+        $graph = manager::get_graph($courseid);
+        $sectionid = $this->sections[1];
+        $single = progress::get_states($this->course, $userid, $graph['nodes'], $graph['edges']);
+        $bulk = progress::get_states_for_users($this->course, [$userid], $graph['nodes'], $graph['edges']);
+        $this->assertSame($mastered, $single[$sectionid]['mastered']);
+        $this->assertSame($single[$sectionid]['state'], $bulk[$userid][$sectionid]['state']);
+
+        // Opening the course records a tier whose grade has been released in the meantime.
+        $this->setUser($this->student);
+        (new skillmap(course_get_format($this->course), $userid))->export(false);
+        $this->assertSame($mastered, isset(awards::get_user_awards($courseid, $userid)['foundation']));
     }
 }
