@@ -1,15 +1,17 @@
 name: Bug report
-description: Something in the Skill tree course format does not work as expected.
+description: Report behaviour that differs from the documentation.
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Thank you for taking the time to report a problem. Please do not include personal data of learners.
+      value: |
+        Do not include personal data of learners or staff, passwords or tokens.
+        Security problems are [reported privately](https://github.com/Fliega/moodle-format_skilltree/security/advisories/new).
   - type: textarea
     id: what
     attributes:
-      label: What happened?
-      description: Describe the problem and what you expected instead.
+      label: Description
+      description: What happened, and what did you expect instead?
     validations:
       required: true
   - type: textarea
@@ -17,9 +19,9 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Create a course in the Skill tree format with ...
-        2. Link ...
-        3. Log in as a student and ...
+        1. Go to ...
+        2. Select ...
+        3. See ...
     validations:
       required: true
   - type: input
@@ -27,33 +29,29 @@ body:
     attributes:
       label: Plugin version
       description: Shown under Site administration > Plugins > Plugins overview.
-      placeholder: 1.0.0-beta (2026121804)
+      placeholder: e.g. 2.0.1
     validations:
       required: true
   - type: input
     id: moodle
     attributes:
       label: Moodle version
-      placeholder: 5.1.2
+      placeholder: e.g. 5.3
     validations:
       required: true
-  - type: dropdown
-    id: database
-    attributes:
-      label: Database
-      options:
-        - PostgreSQL
-        - MariaDB
-        - MySQL
-        - Other
   - type: input
     id: php
     attributes:
-      label: PHP version
-      placeholder: "8.3"
+      label: PHP version and database
+      placeholder: e.g. PHP 8.3, PostgreSQL 17
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and theme
+      placeholder: e.g. Firefox 145, Boost
   - type: textarea
     id: logs
     attributes:
-      label: Error messages or debugging output
-      description: With debugging set to DEVELOPER, paste any error messages here.
+      label: Error messages
+      description: With debugging set to DEVELOPER, paste the messages here.
       render: text

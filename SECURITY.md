@@ -2,16 +2,20 @@
 
 ## Supported versions
 
-| Version | Supported |
-| ------- | --------- |
-| 2.0.x   | Yes       |
-| 1.4.x   | Yes       |
-| < 1.4   | No        |
+Security fixes are made for the latest release. Skill tree supports Moodle 4.5 LTS and later; see the README for the tested
+versions.
 
 ## Reporting a vulnerability
 
-Please report security issues privately to the maintainer through the contact options on the [Fliega GitHub profile](https://github.com/Fliega). Never report a vulnerability in a public issue, discussion or pull request.
+Do not report security problems in public issues, discussions or pull requests. Use
+[private vulnerability reporting](https://github.com/Fliega/moodle-format_skilltree/security/advisories/new) instead (**Security** tab, **Report a vulnerability**).
 
-Include the plugin and Moodle versions, the steps to reproduce, and the impact you see.
+Include the plugin version, the Moodle version, the steps to reproduce the problem and the impact you see. Leave out
+personal data, passwords and tokens.
 
-You will receive an acknowledgement within 5 working days. Fixes are developed privately and released as a new version; details are published once the fixed release is available (coordinated disclosure).
+## Process
+
+1. Reports are acknowledged within 5 working days.
+2. The problem is confirmed and fixed, and a new version is released.
+3. The advisory is published after the fixed release is available (coordinated disclosure). Reporters are credited unless
+   they prefer to stay anonymous.

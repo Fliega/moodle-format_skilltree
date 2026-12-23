@@ -1,12 +1,12 @@
 name: Feature request
-description: Suggest an improvement to the Skill tree course format.
+description: Propose an improvement or a new feature.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: What problem would this solve?
-      description: Describe the teaching or learning situation.
+      label: Problem
+      description: Describe the situation at your organisation and what is missing today.
     validations:
       required: true
   - type: textarea
@@ -19,3 +19,13 @@ body:
     id: alternatives
     attributes:
       label: Alternatives considered
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who benefits?
+      multiple: true
+      options:
+        - Learners
+        - Teachers
+        - Site administrators
+        - Developers

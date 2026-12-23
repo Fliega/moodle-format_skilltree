@@ -1,20 +1,16 @@
 ## Summary
 
-<!-- What does this change and why? -->
+## Related issue
 
-## Linked issue
-
-<!-- Fixes #123 -->
-
-## Versions covered
+## Tested with
 
 - Moodle:
-- PHP:
+- PHP and database:
 
 ## Checklist
 
-- [ ] CI is green
-- [ ] `version.php` bumped when needed
+- [ ] Tests added or updated
 - [ ] `CHANGELOG.md` updated
-- [ ] `UPGRADING.md` updated for API or behaviour changes
-- [ ] New strings added to `lang/en/format_skilltree.php`
+- [ ] `UPGRADING.md` updated for changes to an API or the database
+- [ ] Language strings added to `lang/en/format_skilltree.php` in alphabetical order
+- [ ] `amd/build` rebuilt after changes in `amd/src`
