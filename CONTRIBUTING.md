@@ -1,17 +1,38 @@
 # Contributing
 
-Thank you for helping to improve the Skill tree course format.
+Bug reports, proposals and pull requests are welcome. Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
-## How to contribute
+## Reporting problems and proposing changes
 
-1. Fork the repository and create a branch named `feature/<topic>` or `fix/<topic>`.
-2. Follow the [Moodle coding style](https://moodledev.io/general/development/policies/codingstyle) and keep JavaScript in `amd/src` with the matching `amd/build` files (`npx grunt amd`).
-3. Run [moodle-plugin-ci](https://moodlehq.github.io/moodle-plugin-ci/) locally: `phplint`, `phpcs`, `phpdoc`, `mustache`, `grunt`, `phpunit` and `behat`.
-4. Update `CHANGELOG.md`, and `UPGRADING.md` when an API or behaviour changes. Add new strings to `lang/en/format_skilltree.php`.
-5. Open one pull request per change, with a descriptive title, and fill in the pull request template.
+Use the [issue forms](https://github.com/Fliega/moodle-format_skilltree/issues/new/choose). For larger changes, open an issue before writing code, so the approach can be
+agreed first. Security problems are reported privately, see [SECURITY.md](SECURITY.md).
 
-Only the repository owner merges pull requests, as squash merges, once CI passes.
+## Pull requests
 
-## Licence
+1. Fork the repository and create a branch from `main`, named `fix/<topic>` or `feature/<topic>`.
+2. Limit the change to one topic.
+3. Follow the [Moodle coding style](https://moodledev.io/general/development/policies/codingstyle). Add language strings to
+   `lang/en/format_skilltree.php`, in alphabetical order.
+4. Add or update PHPUnit or Behat tests for the changed behaviour.
+5. After changes in `amd/src`, rebuild `amd/build` from the Moodle root with
+   `npx grunt amd --root=course/format/skilltree`.
+6. Update `CHANGELOG.md`, and `UPGRADING.md` for changes to an API or the database.
+7. Open a pull request against `main`. Describe what it changes and how it was tested.
 
-Contributions are accepted under the GNU General Public License v3 or later, the same licence as the project.
+Continuous integration runs [moodle-plugin-ci](https://moodlehq.github.io/moodle-plugin-ci/) on every pull request. All
+required checks have to pass before a change is merged. The maintainer merges pull requests as squash commits.
+
+## Running the tests
+
+From the Moodle root, after setting up
+[PHPUnit](https://moodledev.io/general/development/tools/phpunit) and [Behat](https://moodledev.io/general/development/tools/behat):
+
+```bash
+vendor/bin/phpunit --testsuite format_skilltree_testsuite
+php admin/tool/behat/cli/run.php --tags=@format_skilltree
+```
+
+## License
+
+Contributions are accepted under the GNU General Public License v3 or later, the license of this project.
