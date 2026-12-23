@@ -76,13 +76,16 @@ class progress_overview implements renderable, templatable {
     /** @var int Learner names listed per skill. */
     public const NAMES_PER_SKILL = 20;
 
+    /** @var int Group id for a teacher who may not see any group: the overview stays empty. */
+    public const NO_GROUP = -1;
+
     /** @var stdClass Course record. */
     protected stdClass $course;
 
     /** @var \core_courseformat\base Course format. */
     protected \core_courseformat\base $format;
 
-    /** @var int Group id, 0 for all. */
+    /** @var int Group id, 0 for all, NO_GROUP for nobody. */
     protected int $groupid;
 
     /** @var string Status filter, empty for all. */
@@ -104,7 +107,7 @@ class progress_overview implements renderable, templatable {
      * Constructor.
      *
      * @param stdClass $course Course record.
-     * @param int $groupid Group id, 0 for all learners.
+     * @param int $groupid Group id, 0 for all learners, NO_GROUP for nobody.
      * @param string $status Status filter, empty for all.
      * @param int $page Page of the learner table, from 0.
      */
@@ -116,6 +119,22 @@ class progress_overview implements renderable, templatable {
         $this->page = max(0, $page);
         $this->baseurl = new moodle_url('/course/format/skilltree/progress.php', ['id' => $course->id]);
         $this->stuckdays = max(1, (int) (get_config('format_skilltree', 'stuckdays') ?: 14));
+    }
+
+    /**
+     * The group the current user is looking at, taking the group menu into account.
+     *
+     * Core returns 0 both for "all groups" and for a teacher who is in no group of a course with separate groups. The
+     * second one must not see anybody.
+     *
+     * @param stdClass $course Course record.
+     * @return int Group id, 0 for all learners or NO_GROUP.
+     */
+    public static function visible_group(stdClass $course): int {
+        $groupid = (int) groups_get_course_group($course, true);
+        $separate = (int) groups_get_course_groupmode($course) === SEPARATEGROUPS &&
+            !has_capability('moodle/site:accessallgroups', context_course::instance($course->id));
+        return !$groupid && $separate ? self::NO_GROUP : $groupid;
     }
 
     /**
@@ -161,6 +180,9 @@ class progress_overview implements renderable, templatable {
      * @return stdClass[] User records keyed by id, sorted by last name.
      */
     protected function learners(): array {
+        if ($this->groupid === self::NO_GROUP) {
+            return [];
+        }
         $context = context_course::instance($this->course->id);
         $namefields = 'u.id, u.' . implode(', u.', fields::get_name_fields());
         return get_enrolled_users(
@@ -402,7 +424,7 @@ class progress_overview implements renderable, templatable {
                 get_string('downloadprogress', 'format_skilltree'),
                 $baseurl->out_omit_querystring(),
                 'download',
-                ['id' => $this->course->id, 'status' => $this->status, 'group' => $this->groupid]
+                ['id' => $this->course->id, 'status' => $this->status, 'group' => max(0, $this->groupid)]
             ),
         ];
     }

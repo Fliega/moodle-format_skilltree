@@ -51,7 +51,7 @@ $title = get_string('progressoverview', 'format_skilltree');
 $PAGE->set_title($title . moodle_page::TITLE_SEPARATOR . format_string($course->shortname));
 $PAGE->set_heading(format_string($course->fullname));
 
-$groupid = (int) groups_get_course_group($course, true);
+$groupid = progress_overview::visible_group($course);
 $overview = new progress_overview($course, $groupid, $status, $page);
 
 if ($download !== '') {
@@ -65,6 +65,10 @@ if ($download !== '') {
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('progressoverview', 'format_skilltree'));
-echo html_writer::div(groups_print_course_menu($course, $url, true), 'st-progress-groups mb-3');
+if ($groupid === progress_overview::NO_GROUP) {
+    echo $OUTPUT->notification(get_string('notingroup', 'format_skilltree'), \core\output\notification::NOTIFY_INFO);
+} else {
+    echo html_writer::div(groups_print_course_menu($course, $url, true), 'st-progress-groups mb-3');
+}
 echo $OUTPUT->render_from_template('format_skilltree/progress_overview', $overview->export_for_template($OUTPUT));
 echo $OUTPUT->footer();

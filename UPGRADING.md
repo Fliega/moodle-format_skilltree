@@ -2,6 +2,11 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 2.0.1
+
+* No database changes. Stored progress is corrected when the grade or completion of a learner changes, or when the course is refreshed.
+* New method `\format_skilltree\output\progress_overview::visible_group()` and the constant `NO_GROUP`.
+
 ## 2.0.0
 
 * The upgrade replaces the accent colours `#16a34a`, `#d97706` and `#0d9488` on skill nodes with `#15803d`, `#b45309` and `#0f766e`. Custom colours stored through the web service are left alone.

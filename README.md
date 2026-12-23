@@ -50,13 +50,13 @@ Teachers open **Learner progress** from the skill map or from the course *More* 
 * the number of learners, the average mastery, how many learners are stuck and how many have mastered every skill;
 * the skill where most stuck learners are working, so you know where to step in first;
 * one bar per skill with the learners who have mastered it, are working on it, can start it or are still locked out, and the names of those working on it;
-* a table of learners with their status, skills mastered, XP, current skills and last progress, filtered by status and by group, with a download in any enabled data format.
+* a table of learners with their status, skills mastered, XP, current skills and last progress, filtered by status and by group, with a download in any enabled data format. With separate groups, teachers who cannot access all groups only see their own groups.
 
 A learner is stuck after starting but completing nothing for 14 days. Administrators can change the number of days in the plugin settings. The overview reads completion and grades in bulk, so it stays quick in large courses. It evaluates prerequisites and section visibility; other access restrictions apply on the course page as usual.
 
 ## Skill map templates
 
-A template keeps the structure of a skill map so that other courses can start from it: the skills in course order with their names, positions, tiers, icons, colours, XP and mastery rules, the links between them and the map layout. Activities and section content are never part of a template. Templates are shared with every teacher on the site.
+A template keeps the structure of a skill map so that other courses can start from it: the skills in course order with their names, positions, tiers, icons, colours, XP and mastery rules, the links between them and the map layout. Activities and section content are never part of a template. Templates are shared with every teacher on the site, including the skill names and the name of the author.
 
 * **Save:** open **Skill map templates** from the map editor or the course *More* menu, give the template a name and an optional description, and save.
 * **Start a new course:** when you create a course in this format, choose a template under *Course format > Start from a skill map template*. The course gets one section per skill, named and placed as in the template.

@@ -2,6 +2,14 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 2.0.1
+
+Security release. Updating is recommended for every site.
+
+* Learner progress overview: in a course with separate groups, teachers who are in no group and cannot access all groups no longer see or download every learner.
+* Skills with a grade mastery rule ignore hidden grades until they are released, for the learner, the overview and the reports. Tiers and their badges follow when the learner next opens the course.
+* The form for saving a template says that the template, its skill names and the name of its author are visible to teachers of other courses.
+
 ## 2.0.0
 
 First stable release.

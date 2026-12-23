@@ -29,10 +29,12 @@ use cm_info;
 use completion_info;
 use context_course;
 use core_availability\info as availability_info;
+use format_skilltree\awards;
 use format_skilltree\graph\layout_engine;
 use format_skilltree\graph\progress;
 use format_skilltree\manager;
 use format_skilltree\privacy\provider;
+use format_skilltree\progress_store;
 use section_info;
 use stdClass;
 
@@ -133,6 +135,12 @@ class skillmap {
         $editing = $editing && $this->canedit;
         $graph = manager::get_graph((int) $this->course->id);
         $states = progress::get_states($this->course, $this->userid, $graph['nodes'], $graph['edges']);
+        if (!$editing && progress_store::is_learner($this->course, $this->userid)) {
+            // Releasing a hidden grade triggers no event for the learner, so tiers mastered that way are recorded here.
+            if (awards::check_user($this->course, $this->userid, $states)) {
+                progress_store::refresh_user($this->course, $this->userid);
+            }
+        }
         $sections = $this->listed_sections($graph['nodes'], !empty($options['pinhub']), $editing);
         $edges = array_values(array_filter(
             $graph['edges'],
