@@ -234,11 +234,11 @@ class skillmap {
         $missing = [];
         foreach ($state['missing'] as $sectionid) {
             if (isset($sections[$sectionid])) {
-                $missing[] = ['sectionid' => $sectionid, 'name' => $this->format->get_section_name($sections[$sectionid])];
+                $missing[] = ['sectionid' => $sectionid, 'name' => $this->format->get_plain_section_name($sections[$sectionid])];
             }
         }
         $activities = $this->activities($section);
-        $name = $this->format->get_section_name($section);
+        $name = $this->format->get_plain_section_name($section);
         return [
             'sectionid' => (int) $section->id,
             'sectionnum' => (int) $section->section,
@@ -356,7 +356,7 @@ class skillmap {
         }
         return [
             'cmid' => (int) $cm->id,
-            'name' => $cm->get_formatted_name(),
+            'name' => $cm->get_formatted_name(['escape' => false]),
             'modname' => $cm->get_module_type_name(),
             'iconurl' => $cm->get_icon_url()->out(false),
             'url' => $cm->uservisible ? $cm->url->out(false) : '',

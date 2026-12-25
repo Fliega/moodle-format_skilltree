@@ -120,6 +120,20 @@ final class skillmap_test extends \advanced_testcase {
     }
 
     /**
+     * Names are plain text in the template data, because the templates escape them.
+     */
+    public function test_names_are_escaped_once(): void {
+        global $DB;
+        $DB->set_field('course_sections', 'name', 'Cells & tissue', ['id' => $this->sections[1]]);
+        rebuild_course_cache($this->course->id, true);
+        $this->setUser($this->student);
+        $map = (new skillmap(course_get_format($this->course->id), (int) $this->student->id))->export(true);
+        $nodes = array_column($map['nodes'], null, 'sectionid');
+        $this->assertSame('Cells & tissue', $nodes[$this->sections[1]]['name']);
+        $this->assertSame('Cells & tissue', $nodes[$this->sections[2]]['requiresnames']);
+    }
+
+    /**
      * Mastering the first skill unlocks the second one and counts its XP.
      */
     public function test_export_after_mastery(): void {

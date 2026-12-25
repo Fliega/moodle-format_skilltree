@@ -2,6 +2,13 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 2.0.2
+
+* A course can be restored with the command line tools of Moodle while this format is installed. Restoring stopped with "Class format_skilltree not found" before, whatever the format of the course.
+* The states of the skills are read with a few queries for the whole course instead of several for each activity.
+* Names of skills with characters such as `&` are shown correctly on the map, in the drawer and in the progress overview, and as plain text in messages of the editor.
+* Layout: more space above the map, search field in full height, "Next recommended" in line with the other fields on phones.
+
 ## 2.0.1
 
 Security release. Updating is recommended for every site.

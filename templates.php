@@ -37,6 +37,7 @@ $templateid = optional_param('template', 0, PARAM_INT);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 
 $course = get_course($id);
+$PAGE->set_url('/course/format/skilltree/templates.php', ['id' => $course->id]);
 require_login($course);
 $context = context_course::instance($course->id);
 if (!has_any_capability(['format/skilltree:managegraph', 'format/skilltree:savetemplate'], $context)) {
@@ -48,7 +49,6 @@ if ($course->format !== 'skilltree') {
 }
 
 $url = new moodle_url('/course/format/skilltree/templates.php', ['id' => $course->id]);
-$PAGE->set_url($url);
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 $title = get_string('templatelibrary', 'format_skilltree');

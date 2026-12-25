@@ -126,7 +126,7 @@ class template_library implements renderable, templatable {
         }
         $author = $template->userid ? core_user::get_user((int) $template->userid) : null;
         $modes = \format_skilltree::get_tree_mode_options();
-        $options = ['context' => context_system::instance()];
+        $options = ['context' => context_system::instance(), 'escape' => false];
         $created = userdate((int) $template->timecreated, get_string('strftimedatefullshort', 'core_langconfig'));
         return [
             'id' => (int) $template->id,

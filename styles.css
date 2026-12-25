@@ -54,6 +54,11 @@
     color: var(--st-muted);
 }
 
+/* The map keeps its distance from the sections above it. */
+.format-skilltree > * + .st-root {
+    margin-top: 1.5rem;
+}
+
 /* Header, view toggle and status strip. */
 .format-skilltree .st-head {
     display: flex;
@@ -536,6 +541,7 @@
 }
 
 .format-skilltree .st-search {
+    align-self: stretch;
     width: 11rem;
     border: 0;
     background: transparent;
@@ -942,6 +948,10 @@
 }
 
 @media (max-width: 575.98px) {
+    .format-skilltree .st-strip-next {
+        margin-inline-start: 0;
+    }
+
     .format-skilltree .st-panel {
         left: .5rem;
         right: .5rem;

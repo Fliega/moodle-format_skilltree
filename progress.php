@@ -33,6 +33,7 @@ $page = optional_param('page', 0, PARAM_INT);
 $download = optional_param('download', '', PARAM_ALPHA);
 
 $course = get_course($id);
+$PAGE->set_url('/course/format/skilltree/progress.php', ['id' => $course->id]);
 require_login($course);
 $context = context_course::instance($course->id);
 require_capability('format/skilltree:viewprogress', $context);
