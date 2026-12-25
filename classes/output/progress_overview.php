@@ -35,6 +35,7 @@ use format_skilltree\awards;
 use format_skilltree\graph\layout_engine;
 use format_skilltree\graph\progress;
 use format_skilltree\manager;
+use format_skilltree\xp_import;
 use moodle_url;
 use stdClass;
 
@@ -169,6 +170,7 @@ class progress_overview implements renderable, templatable {
                 'name' => $this->format->get_plain_section_name($sections[$sectionid]),
                 'tierlabel' => get_string('tier_' . $tier, 'format_skilltree'),
                 'hidden' => !$sections[$sectionid]->visible,
+                'issidequest' => !empty($graph['nodes'][$sectionid]->issidequest),
             ];
         }
         return $skills;
@@ -237,6 +239,7 @@ class progress_overview implements renderable, templatable {
         $states = progress::get_states_for_users($this->course, $userids, $graph['nodes'], $graph['edges']);
         $last = $this->last_progress($userids);
         $awards = awards::get_course_awards((int) $this->course->id);
+        $before = xp_import::points((int) $this->course->id);
         foreach ($skills as $sectionid => $skill) {
             $skills[$sectionid]['counts'] = array_fill_keys(self::STATES, 0);
             $skills[$sectionid]['stuck'] = [];
@@ -247,6 +250,7 @@ class progress_overview implements renderable, templatable {
         foreach ($users as $userid => $user) {
             $learner = $this->learner($user, $states[(int) $userid], $skills, $last[(int) $userid] ?? 0);
             $learner['tiers'] = array_values(array_intersect(\format_skilltree\manager::TIERS, $awards[(int) $userid] ?? []));
+            $learner['xp'] += $before[(int) $userid] ?? 0;
             $counts[$learner['status']]++;
             foreach ($learner['states'] as $sectionid => $state) {
                 $skills[$sectionid]['counts'][$state]++;
@@ -279,10 +283,11 @@ class progress_overview implements renderable, templatable {
         $available = [];
         $done = 0;
         $perskill = [];
+        $total = count(array_filter($skills, fn(array $skill): bool => !$skill['issidequest']));
         foreach ($skills as $sectionid => $skill) {
             $state = $states[$sectionid]['state'] ?? progress::STATE_LOCKED;
             $perskill[$sectionid] = $state;
-            $mastered += $state === progress::STATE_MASTERED ? 1 : 0;
+            $mastered += $state === progress::STATE_MASTERED && !$skill['issidequest'] ? 1 : 0;
             $xp += (int) ($states[$sectionid]['xp'] ?? 0);
             $done += (int) ($states[$sectionid]['done'] ?? 0);
             if ($state === progress::STATE_IN_PROGRESS) {
@@ -295,12 +300,12 @@ class progress_overview implements renderable, templatable {
             'userid' => (int) $user->id,
             'fullname' => fullname($user),
             'mastered' => $mastered,
-            'total' => count($skills),
-            'percent' => $skills ? (int) round(100 * $mastered / count($skills)) : 0,
+            'total' => $total,
+            'percent' => $total ? (int) round(100 * $mastered / $total) : 0,
             'xp' => $xp,
             'current' => $current ?: array_slice($available, 0, 2),
             'lastprogress' => $lastprogress,
-            'status' => $this->status_of($mastered, count($skills), $done, $lastprogress),
+            'status' => $this->status_of($mastered, $total, $done, $lastprogress),
             'states' => $perskill,
         ];
     }
@@ -480,6 +485,7 @@ class progress_overview implements renderable, templatable {
             'name' => $skill['name'],
             'tierlabel' => $skill['tierlabel'],
             'hidden' => $skill['hidden'],
+            'issidequest' => $skill['issidequest'],
             'segments' => $segments,
             'mastered' => $skill['counts'][progress::STATE_MASTERED],
             'working' => count($skill['working']),

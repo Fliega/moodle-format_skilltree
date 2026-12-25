@@ -59,6 +59,38 @@ class format_skilltree extends core_courseformat\base {
     /** @var string Students start on the structured list. */
     public const VIEW_LIST = 'list';
 
+    /** @var string Card look of the map, as in 2.0. */
+    public const SKIN_ACADEMIC = 'academic';
+
+    /** @var string Look of an underground map: stations and coloured lines. */
+    public const SKIN_METRO = 'metro';
+
+    /** @var string Dark look with glowing skills. */
+    public const SKIN_CONSTELLATION = 'constellation';
+
+    /**
+     * Looks of the map with their display names.
+     *
+     * @return array<string, string>
+     */
+    public static function get_skin_options(): array {
+        $options = [];
+        foreach ([self::SKIN_ACADEMIC, self::SKIN_METRO, self::SKIN_CONSTELLATION] as $skin) {
+            $options[$skin] = get_string('mapskin_' . $skin, 'format_skilltree');
+        }
+        return $options;
+    }
+
+    /**
+     * A known look, whatever was stored or restored.
+     *
+     * @param string $skin Stored value.
+     * @return string
+     */
+    public static function clean_skin(string $skin): string {
+        return in_array($skin, [self::SKIN_METRO, self::SKIN_CONSTELLATION], true) ? $skin : self::SKIN_ACADEMIC;
+    }
+
     /**
      * Layout modes with their display names.
      *
@@ -204,6 +236,10 @@ class format_skilltree extends core_courseformat\base {
                 'default' => $config->defaultview ?? self::VIEW_MAP,
                 'type' => PARAM_ALPHA,
             ],
+            'mapskin' => [
+                'default' => $config->mapskin ?? self::SKIN_ACADEMIC,
+                'type' => PARAM_ALPHA,
+            ],
             'pinhub' => [
                 'default' => (int) ($config->pinhub ?? 1),
                 'type' => PARAM_BOOL,
@@ -224,6 +260,7 @@ class format_skilltree extends core_courseformat\base {
         $edit = [
             'treemode' => ['element_type' => 'select', 'element_attributes' => [self::get_tree_mode_options()]],
             'defaultview' => ['element_type' => 'select', 'element_attributes' => [self::get_view_options()]],
+            'mapskin' => ['element_type' => 'select', 'element_attributes' => [self::get_skin_options()]],
             'pinhub' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
             'syncavailability' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
         ];
@@ -445,6 +482,18 @@ function format_skilltree_extend_navigation_course(navigation_node $navigation, 
             null,
             'format_skilltree_templates',
             new pix_icon('i/folder', '')
+        );
+    }
+    $manages = has_capability('format/skilltree:managegraph', $context);
+    $xpimport = \format_skilltree\xp_import::class;
+    if ($manages && ($xpimport::is_available($course) || $xpimport::imported($course)['learners'])) {
+        $navigation->add(
+            get_string('importxp', 'format_skilltree'),
+            new moodle_url('/course/format/skilltree/importxp.php', ['id' => $course->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'format_skilltree_importxp',
+            new pix_icon('i/import', '')
         );
     }
     if (!has_capability('format/skilltree:viewprogress', $context)) {

@@ -113,6 +113,22 @@ final class progress_overview_test extends \advanced_testcase {
     }
 
     /**
+     * A skill hidden from learners is marked on the page.
+     */
+    public function test_hidden_skill_is_marked(): void {
+        global $DB, $PAGE;
+        $DB->set_field('course_sections', 'visible', 0, ['id' => $this->sections[2]]);
+        rebuild_course_cache((int) $this->course->id, true);
+        $PAGE->set_url('/course/format/skilltree/progress.php', ['id' => $this->course->id]);
+        $output = $PAGE->get_renderer('core');
+        $html = $output->render_from_template(
+            'format_skilltree/progress_overview',
+            (new progress_overview($this->course))->export_for_template($output)
+        );
+        $this->assertStringContainsString(get_string('hiddenfromstudents'), $html);
+    }
+
+    /**
      * Learner statuses, counts per skill and the bottleneck.
      */
     public function test_compute(): void {

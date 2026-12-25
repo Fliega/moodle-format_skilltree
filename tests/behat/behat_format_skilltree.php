@@ -37,6 +37,7 @@ class behat_format_skilltree extends behat_base {
      * | Page type | Identifier         | Description                      |
      * | Templates | Course short name  | Skill map template library       |
      * | Progress  | Course short name  | Learner progress overview        |
+     * | Importxp  | Course short name  | Import of earlier points         |
      *
      * @param string $type Page type.
      * @param string $identifier Course short name.
@@ -47,6 +48,7 @@ class behat_format_skilltree extends behat_base {
         $pages = [
             'templates' => '/course/format/skilltree/templates.php',
             'progress' => '/course/format/skilltree/progress.php',
+            'importxp' => '/course/format/skilltree/importxp.php',
         ];
         $path = $pages[core_text::strtolower($type)] ?? null;
         if ($path === null) {

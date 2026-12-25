@@ -1,0 +1,48 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_skilltree/syllabus_form
+
+    Syllabus to turn into a map, and what to do with it.
+
+    Example context (json):
+    {
+        "uniqid": "abc123", "maxtext": 8000, "canaddskill": true, "hassections": true
+    }
+}}
+<div data-region="st-syllabus-form">
+    <p>{{#str}} syllabus_intro, format_skilltree {{/str}}</p>
+    <label class="form-label" for="st-{{uniqid}}-text">{{#str}} syllabus_text, format_skilltree {{/str}}</label>
+    <textarea class="form-control" id="st-{{uniqid}}-text" name="syllabus" rows="9" maxlength="{{maxtext}}" aria-describedby="st-{{uniqid}}-hint"></textarea>
+    <p class="small mt-1" id="st-{{uniqid}}-hint">{{#str}} syllabus_hint, format_skilltree, {{maxtext}} {{/str}}</p>
+    <fieldset>
+        <legend class="h6">{{#str}} syllabus_mode, format_skilltree {{/str}}</legend>
+        {{#hassections}}
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="mode" value="map_existing_sections" id="st-{{uniqid}}-existing" checked>
+            <label class="form-check-label" for="st-{{uniqid}}-existing">{{#str}} syllabus_existing, format_skilltree {{/str}}</label>
+        </div>
+        {{/hassections}}
+        {{#canaddskill}}
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="mode" value="new_sections" id="st-{{uniqid}}-new" {{^hassections}}checked{{/hassections}}>
+            <label class="form-check-label" for="st-{{uniqid}}-new">{{#str}} syllabus_new, format_skilltree {{/str}}</label>
+        </div>
+        {{/canaddskill}}
+    </fieldset>
+    <p class="mt-3 mb-0" data-region="st-syllabus-status" role="status"></p>
+</div>

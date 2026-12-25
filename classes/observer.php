@@ -80,13 +80,33 @@ class observer {
         global $DB;
         $courseid = (int) $event->courseid;
         $userid = (int) $event->relateduserid;
-        if (!$courseid || !$userid || $courseid === SITEID) {
+        if (!$courseid || !$userid || $courseid === SITEID || testout::is_running()) {
             return;
         }
         $course = $DB->get_record('course', ['id' => $courseid]);
         if ($course && $course->format === 'skilltree') {
             $states = progress_store::refresh_user($course, $userid);
             awards::check_user($course, $userid, $states);
+        }
+    }
+
+    /**
+     * Refreshes restrictions and progress when a grade item that decides about mastery may have changed.
+     *
+     * Handles grade_item_updated and grade_item_deleted.
+     *
+     * @param base $event The event.
+     */
+    public static function grade_items_changed(base $event): void {
+        $courseid = (int) $event->courseid;
+        if (!$courseid || $courseid === SITEID || !manager::is_skilltree_course($courseid)) {
+            return;
+        }
+        foreach (manager::get_graph($courseid)['nodes'] as $node) {
+            if (!empty($node->masteryrule) || !empty($node->testoutcmid)) {
+                progress_store::queue_course_refresh($courseid);
+                return;
+            }
         }
     }
 

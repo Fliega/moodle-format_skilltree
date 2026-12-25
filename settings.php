@@ -50,6 +50,14 @@ if ($ADMIN->fulltree) {
         format_skilltree::get_view_options()
     ));
 
+    $settings->add(new admin_setting_configselect(
+        'format_skilltree/mapskin',
+        new lang_string('mapskin', 'format_skilltree'),
+        new lang_string('settings:mapskin_desc', 'format_skilltree'),
+        format_skilltree::SKIN_ACADEMIC,
+        format_skilltree::get_skin_options()
+    ));
+
     $settings->add(new admin_setting_configcheckbox(
         'format_skilltree/pinhub',
         new lang_string('pinhub', 'format_skilltree'),
@@ -70,5 +78,12 @@ if ($ADMIN->fulltree) {
         new lang_string('stuckdays_desc', 'format_skilltree'),
         14,
         PARAM_INT
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
+        'format_skilltree/syllabushelper',
+        new lang_string('syllabushelper', 'format_skilltree'),
+        new lang_string('syllabushelper_desc', 'format_skilltree'),
+        1
     ));
 }

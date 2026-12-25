@@ -2,6 +2,15 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 2.1.0
+
+* New fields `issidequest`, `testoutcmid` and `testoutmingrade` in `format_skilltree_nodes` and the new table `format_skilltree_xpimport`, created by the upgrade.
+* Skills with a minimum grade: every graded activity of the skill has to reach the grade. Until 2.0.2 the map used the average of the activities. Check courses that use this rule, since a learner with one low grade may see such a skill as not mastered.
+* The enforced restrictions of these skills use grade conditions instead of completion conditions. The upgrade queues a background task for each course that rewrites them.
+* New course format option and site default `mapskin` (`academic`, `metro` or `constellation`), and the site setting `format_skilltree/syllabushelper`.
+* New web services `format_skilltree_autobuild_graph`, `format_skilltree_ai_generate_graph` and `format_skilltree_create_skills`. `format_skilltree_get_graph` returns additional fields for side-quests, testing out and the look.
+* `availability_sync::mastery_condition()` is replaced by `\format_skilltree\graph\mastery::condition()`, and `build_block()` takes the requirements from `mastery::requirements()` instead of the module info.
+
 ## 2.0.1
 
 * No database changes. Stored progress is corrected when the grade or completion of a learner changes, or when the course is refreshed.

@@ -31,6 +31,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use format_skilltree\graph\advisor;
 use format_skilltree\manager;
 
 /**
@@ -45,7 +46,7 @@ use format_skilltree\manager;
  */
 class save_graph extends external_api {
     /** @var string[] Optional node fields. */
-    protected const OPTIONAL_FIELDS = ['nodetier', 'icon', 'colorhex', 'xppoints', 'masteryrule'];
+    protected const OPTIONAL_FIELDS = ['nodetier', 'icon', 'colorhex', 'xppoints', 'masteryrule', 'issidequest', 'testoutcmid'];
 
     /**
      * Parameters.
@@ -94,6 +95,27 @@ class save_graph extends external_api {
                     null,
                     NULL_ALLOWED
                 ),
+                'issidequest' => new external_value(
+                    PARAM_BOOL,
+                    'Whether the skill is an optional side-quest',
+                    VALUE_DEFAULT,
+                    null,
+                    NULL_ALLOWED
+                ),
+                'testoutcmid' => new external_value(
+                    PARAM_INT,
+                    'Activity of the section that masters the whole skill, 0 for none',
+                    VALUE_DEFAULT,
+                    null,
+                    NULL_ALLOWED
+                ),
+                'testoutmingrade' => new external_value(
+                    PARAM_FLOAT,
+                    'Lowest test-out grade in percent, 0 when completion decides',
+                    VALUE_DEFAULT,
+                    null,
+                    NULL_ALLOWED
+                ),
             ]), 'Nodes to update; nodes not listed stay as they are', VALUE_DEFAULT, []),
             'edges' => new external_multiple_structure(
                 get_graph::edge_structure(),
@@ -128,8 +150,35 @@ class save_graph extends external_api {
             }
             $cleannodes[] = $node;
         }
-        $issues = manager::save_graph($params['courseid'], $cleannodes, $params['edges']);
-        return ['saved' => true, 'issues' => $issues];
+        manager::require_skilltree_course($params['courseid']);
+        self::check_testouts($params['courseid'], $cleannodes, $context);
+        manager::save_graph($params['courseid'], $cleannodes, $params['edges']);
+        return ['saved' => true, 'issues' => advisor::issues(get_course($params['courseid']))];
+    }
+
+    /**
+     * A test-out completes activities for learners, so changing one takes the right to override completion.
+     *
+     * @param int $courseid Course id.
+     * @param array $nodes Nodes to save.
+     * @param context_course $context Course context.
+     */
+    protected static function check_testouts(int $courseid, array $nodes, context_course $context): void {
+        if (has_capability('moodle/course:overridecompletion', $context)) {
+            return;
+        }
+        $stored = manager::get_graph($courseid)['nodes'];
+        foreach ($nodes as $node) {
+            if (!isset($node['testoutcmid'])) {
+                continue;
+            }
+            $old = $stored[$node['sectionid']] ?? null;
+            $samecm = (int) ($old->testoutcmid ?? 0) === $node['testoutcmid'];
+            $samemin = !$node['testoutcmid'] || (float) ($old->testoutmingrade ?? 0) === (float) $node['testoutmingrade'];
+            if (!$samecm || !$samemin) {
+                require_capability('moodle/course:overridecompletion', $context);
+            }
+        }
     }
 
     /**

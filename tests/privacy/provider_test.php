@@ -47,11 +47,13 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      */
     public function test_get_metadata(): void {
         $items = provider::get_metadata(new collection('format_skilltree'))->get_collection();
-        $this->assertCount(4, $items);
+        $this->assertCount(6, $items);
         $this->assertSame(provider::PREFERENCE_VIEW, $items[0]->get_name());
         $this->assertSame('format_skilltree_awards', $items[1]->get_name());
         $this->assertSame('format_skilltree_progress', $items[2]->get_name());
         $this->assertSame('format_skilltree_templates', $items[3]->get_name());
+        $this->assertSame('format_skilltree_xpimport', $items[4]->get_name());
+        $this->assertSame('core_ai', $items[5]->get_name());
     }
 
     /**
@@ -67,6 +69,30 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         provider::export_user_preferences((int) $user->id);
         $prefs = writer::with_context(\context_system::instance())->get_user_preferences('format_skilltree');
         $this->assertSame('list', $prefs->{provider::PREFERENCE_VIEW}->value);
+    }
+
+    /**
+     * Points earned before are found, exported and deleted.
+     */
+    public function test_imported_points(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'skilltree']);
+        $context = \context_course::instance($course->id);
+        [$user, $other] = [$generator->create_user(), $generator->create_user()];
+        foreach ([$user, $other] as $learner) {
+            $DB->insert_record('format_skilltree_xpimport', [
+                'courseid' => $course->id, 'userid' => $learner->id, 'xp' => 70, 'timecreated' => time(),
+            ]);
+        }
+        $this->assertEquals([$context->id], provider::get_contexts_for_userid((int) $user->id)->get_contextids());
+        $approved = new approved_contextlist($user, 'format_skilltree', [$context->id]);
+        provider::export_user_data($approved);
+        $path = [get_string('pluginname', 'format_skilltree'), get_string('privacy:path:xpimport', 'format_skilltree')];
+        $this->assertSame(70, writer::with_context($context)->get_data($path)->xp);
+        provider::delete_data_for_user($approved);
+        $this->assertEquals([$other->id], $DB->get_fieldset_select('format_skilltree_xpimport', 'userid', '1 = 1'));
     }
 
     /**

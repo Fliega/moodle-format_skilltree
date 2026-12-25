@@ -27,6 +27,7 @@ namespace format_skilltree\backup;
 
 use format_skilltree\graph\availability_sync;
 use format_skilltree\manager;
+use format_skilltree\xp_import;
 
 /**
  * Backup and restore tests for the Skill tree course format.
@@ -54,9 +55,10 @@ final class backup_restore_test extends \advanced_testcase {
      * Backs up a course and restores it into a new course.
      *
      * @param \stdClass $course Course to back up.
+     * @param bool $users Whether user data is included.
      * @return int The new course id.
      */
-    private function backup_and_restore(\stdClass $course): int {
+    private function backup_and_restore(\stdClass $course, bool $users = false): int {
         global $USER;
         $bc = new \backup_controller(
             \backup::TYPE_1COURSE,
@@ -66,7 +68,7 @@ final class backup_restore_test extends \advanced_testcase {
             \backup::MODE_GENERAL,
             $USER->id
         );
-        $bc->get_plan()->get_setting('users')->set_value(false);
+        $bc->get_plan()->get_setting('users')->set_value($users);
         $bc->execute_plan();
         $file = $bc->get_results()['backup_destination'];
         $backupid = 'format_skilltree_' . $course->id;
@@ -143,6 +145,57 @@ final class backup_restore_test extends \advanced_testcase {
         manager::save_graph($newcourseid, [], []);
         $this->assertNull(get_fast_modinfo($newcourseid)->get_section_info(2)->availability);
         $this->assertSame(4, $DB->count_records('format_skilltree_nodes', ['courseid' => $course->id]));
+    }
+
+    /**
+     * Test-out activities, side-quests, grade restrictions, the look and earlier points arrive in the copy.
+     */
+    public function test_restore_of_new_settings(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->enableavailability = true;
+        $CFG->enablecompletion = true;
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course([
+            'format' => 'skilltree', 'numsections' => 3, 'enablecompletion' => 1, 'mapskin' => 'metro',
+        ]);
+        $assign = $generator->create_module('assign', ['course' => $course->id, 'section' => 1, 'completion' => 1]);
+        $sections = [];
+        foreach (get_fast_modinfo($course->id)->get_section_info_all() as $section) {
+            $sections[$section->section] = (int) $section->id;
+        }
+        manager::save_graph((int) $course->id, [
+            ['sectionid' => $sections[1], 'posx' => 0, 'posy' => 0, 'testoutcmid' => (int) $assign->cmid, 'testoutmingrade' => 75],
+            ['sectionid' => $sections[3], 'posx' => 300, 'posy' => 0, 'issidequest' => 1],
+        ], [['fromsectionid' => $sections[1], 'tosectionid' => $sections[2], 'edgetype' => 'and', 'syncavailability' => 1]]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $DB->insert_record('format_skilltree_xpimport', [
+            'courseid' => $course->id, 'userid' => $student->id, 'xp' => 70, 'timecreated' => time(),
+        ]);
+
+        $newcourseid = $this->backup_and_restore(get_course($course->id), true);
+        $modinfo = get_fast_modinfo($newcourseid);
+        $cm = array_values($modinfo->get_instances_of('assign'))[0];
+        $itemid = $DB->get_field('grade_items', 'id', ['itemmodule' => 'assign', 'iteminstance' => $cm->instance]);
+        $nodes = manager::get_graph($newcourseid)['nodes'];
+        $first = $nodes[$modinfo->get_section_info(1)->id];
+        $this->assertSame((int) $cm->id, (int) $first->testoutcmid);
+        $this->assertEquals(75, $first->testoutmingrade);
+        $this->assertSame(1, (int) $nodes[$modinfo->get_section_info(3)->id]->issidequest);
+        $this->assertSame('metro', course_get_format($newcourseid)->get_format_options()['mapskin']);
+        $availability = $modinfo->get_section_info(2)->availability;
+        $this->assertStringContainsString('"cm":' . $cm->id, $availability);
+        $this->assertMatchesRegularExpression('/"id":' . $itemid . '\b/', $availability);
+        $this->assertSame([(int) $student->id => 70], xp_import::points($newcourseid));
+
+        // Saving the unchanged map in the copy must not write a second block of restrictions.
+        manager::resync($newcourseid);
+        $after = get_fast_modinfo($newcourseid)->get_section_info(2)->availability;
+        $this->assertJsonStringEqualsJsonString($availability, $after);
+
+        $without = $this->backup_and_restore(get_course($newcourseid));
+        $this->assertSame([], xp_import::points($without));
     }
 
     /**

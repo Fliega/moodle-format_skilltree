@@ -31,12 +31,21 @@ are read and drawn as links.
 - Details for each skill: summary, prerequisites, activities with their completion, and the skills it unlocks
 - Search, zoom, and a structured list with the same content as the map. The choice of view is remembered.
 - Tiers (foundation, core, elective, capstone) that are recorded as achievements when every visible skill is mastered
+- Side-quests: optional skills with bonus XP that never block the main path
+- Testing out: learners who already know a topic master the skill by passing one activity
 - A *Skills* tab in the Moodle App
 
 ### Teachers
 
-- Map editor with drag and drop, keyboard control and automatic layout
+- Auto-Build: turns the sections and restrictions of an existing course into a map proposal, shown before anything is
+  saved
+- Map editor with drag and drop, keyboard control, automatic layout and undo. **Link skills** connects skills by selecting
+  them one after the other and fades the ones that would create a loop.
+- Suggestions next to the map, for example skills without completion tracking, with a button that fixes them
 - Required, alternative and recommended prerequisite links, and mastery by completion or by a minimum grade
+- Three looks for learners: cards, metro and night sky
+- One-time import of points from the Level Up XP block, only offered when the course has such points
+- Optional syllabus helper that uses the AI providers of Moodle. It is hidden on sites without a provider.
 - Course badges linked to tiers, issued when a learner masters the tier
 - Learner progress overview with learners who are stuck, filters by status and group, and downloads
 - Skill map templates that can be reused in other courses and moved between sites as files
@@ -51,6 +60,30 @@ are read and drawn as links.
 **Map editor with the settings of a skill**
 
 ![Map editor of a teacher with the skill inspector open](docs/screenshots/teacher-map-editor.png)
+
+**Course with branches and side-quests**
+
+![Skill map with two branches, side-quests with a dashed outline and a final project](docs/screenshots/map-branches.png)
+
+**Testing out of a skill**
+
+![Details of a skill with the offer to master it by reaching 80% in one quiz](docs/screenshots/test-out.png)
+
+**Looks for learners: metro and night sky**
+
+| Metro, specialisation tracks | Night sky, milestone path |
+| --- | --- |
+| ![Skill map drawn as metro lines, one colour for each tier](docs/screenshots/map-metro.png) | ![Skill map with glowing cards on a dark sky](docs/screenshots/map-night-sky.png) |
+
+**Turning an existing course into a map**
+
+![Start panel with four ways to begin: build it for me, from a syllabus, use a template, link by hand](docs/screenshots/start-panel.png)
+
+![Auto-Build dialog with a recommended or a locked order](docs/screenshots/auto-build.png)
+
+**Linking skills one after the other**
+
+![Editor in link mode; skills that would create a loop are faded](docs/screenshots/link-mode.png)
 
 **Learner progress overview**
 
@@ -73,8 +106,8 @@ are read and drawn as links.
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 2.0.2 (stable) |
-| Dependencies | None |
+| Release | 2.1.0 (stable) |
+| Dependencies | None. Works with the Level Up XP block (`block_xp`) when it is installed. |
 
 ## Installation
 
@@ -88,22 +121,26 @@ are read and drawn as links.
 ## Configuration
 
 Site defaults are under *Site administration > Plugins > Course formats > Skill tree*. Teachers can change the first
-four in the course settings.
+five in the course settings.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | Map layout | Prerequisite graph | Prerequisite graph, specialisation tracks, constellation or milestone path |
 | Starting view for students | Skill map | Skill map or structured list. Students can switch at any time. |
+| Map look | Cards | Cards, metro or night sky. Applies to learners; the editor always shows cards. |
 | Pin the course hub | Yes | Shows section 0 as a banner above the map instead of as a skill |
 | Enforce prerequisites as access restrictions | Yes | Copies prerequisite links into the access restrictions of the sections |
 | Days before a learner counts as stuck | 14 | Used by the learner progress overview. Site setting only. |
+| Syllabus helper | Yes | Appears only when an AI provider for generating text is enabled on the site. Site setting only. |
 
 When course badges are enabled on the site, the course settings also contain *Badge for the ... tier* for each tier.
 
 ## Prerequisites and mastery
 
-By default a skill is mastered when all its activities with completion tracking are complete. A minimum average grade
-can be set instead; grades that are hidden from the learner do not count until they are released.
+By default a skill is mastered when all its activities with completion tracking are complete. A minimum grade can be set
+instead, which every graded activity of the skill has to reach; grades that are hidden from the learner do not count until
+they are released. If **Allow testing out** is on for a skill, passing the chosen activity masters the whole skill and
+completes its other tracked activities.
 
 | Link | Effect |
 | --- | --- |
@@ -111,17 +148,21 @@ can be set instead; grades that are hidden from the learner do not count until t
 | Or | One of the skills linked this way is enough |
 | Recommended | Shown as a hint; never locks a skill |
 
-If enforcement is on for a link, the format adds completion conditions for the activities of the prerequisite skill to
-the access restrictions of the section, so that Moodle applies them everywhere. Restrictions added by teachers are kept.
+If enforcement is on for a link, the format adds completion or grade conditions for the activities of the prerequisite
+skill to the access restrictions of the section, so that Moodle applies them everywhere. Restrictions added by teachers
+are kept. Links from a side-quest to the main path only recommend an order.
 
 ## Capabilities
 
 | Capability | Default roles | Purpose |
 | --- | --- | --- |
-| `format/skilltree:managegraph` | Editing teacher, manager | Arrange the map and its links, apply templates |
+| `format/skilltree:managegraph` | Editing teacher, manager | Arrange the map and its links, apply templates, use Auto-Build and the syllabus helper, import earlier points |
 | `format/skilltree:viewprogress` | Non-editing teacher, editing teacher, manager | View the learner progress overview |
 | `format/skilltree:savetemplate` | Editing teacher, manager | Save and import templates, delete own templates |
 | `format/skilltree:managetemplates` | Manager (site level) | Delete any template |
+
+Importing points from the Level Up XP block also requires `block/xp:viewreport`, and adding skills requires
+`moodle/course:update`.
 
 ## Web services
 
@@ -130,12 +171,19 @@ the access restrictions of the section, so that Moodle applies them everywhere. 
 | `format_skilltree_get_graph` | Everyone who can open the course, also in the Moodle App | Skills, links and the progress of the current user. Editors also receive the results of the design checks. |
 | `format_skilltree_save_graph` | `format/skilltree:managegraph` | Save positions and styles and replace the links. Loops are refused. |
 | `format_skilltree_auto_layout` | `format/skilltree:managegraph` | Propose positions for a layout without saving them |
+| `format_skilltree_autobuild_graph` | `format/skilltree:managegraph` | Propose a map from the sections and restrictions of the course without saving it |
+| `format_skilltree_ai_generate_graph` | `format/skilltree:managegraph` | Propose a map from a syllabus through the AI providers of the site |
+| `format_skilltree_create_skills` | `format/skilltree:managegraph`, `moodle/course:update` | Add skills, each with its own section, at the end of the course |
 
 ## Security and privacy
 
 - The format stores the preferred view of each user, the tiers each learner has mastered with the time, and the progress
-  of each learner for each skill (state, completed activities, XP and time of the last change). All are included in
-  privacy exports. Mastered tiers and stored progress are deleted on request.
+  of each learner for each skill (state, completed activities, XP and time of the last change). Imported points of the
+  Level Up XP block are stored as one number for each learner. All are included in privacy exports. Mastered tiers, stored
+  progress and imported points are deleted on request.
+- Nothing leaves the site unless an administrator enables an AI provider and a teacher uses the syllabus helper. The
+  pasted text and the names of the course sections then go to that provider through the AI subsystem of Moodle, which asks
+  each teacher to accept its policy first. No learner data is passed on.
 - Templates are visible to teachers of other courses, including the names of the skills and the name of the author. On a
   deletion request, the template stays in the library and loses its author.
 - Template files contain no user, course or section ids. Every value is checked on import.
@@ -144,21 +192,24 @@ the access restrictions of the section, so that Moodle applies them everywhere. 
 ## Backup and restore
 
 Skills and links are part of every course backup, with or without user data. On restore, duplication and import they are
-linked to the restored sections, and enforced restrictions to the restored activities. Mastered tiers and stored
-progress are not part of the backup, see [Known limitations](#known-limitations).
+linked to the restored sections, and enforced restrictions and test-out activities to the restored activities. Imported
+points are included with user data. Mastered tiers and stored progress are not part of the backup, see [Known limitations](#known-limitations).
 
 ## Accessibility
 
 The format is developed against WCAG 2.2 AA. Every skill on the map is a button that can be reached with the keyboard,
 and the structured list offers the same content as a nested outline for screen readers and small screens. Titles, state
 labels and muted text are designed for a contrast ratio of 4.5:1, link handles in the editor have a target size of 24
-pixels, and animations stop when the system asks for reduced motion. Automated accessibility checks with axe cover the
-template library and the custom report.
+pixels, and animations stop when the system asks for reduced motion. In every look the state of a skill is written as text
+and not only shown by its colour. Automated accessibility checks with axe cover the editor, the three looks, the template
+library and the custom report.
 
 ## Known limitations
 
-- The enforced access restriction checks the completion of activities. For a skill that is mastered by a minimum grade,
-  the map can therefore show a different state from the restriction.
+- Access restrictions of Moodle use the grade a teacher has entered as soon as it is saved, also while it is hidden. A
+  section can therefore open before the map shows the skill as mastered.
+- Auto-Build reads section names, order and restrictions, not the content of activities. Check the proposal before saving.
+- The syllabus helper can be wrong. Its proposal is only shown until a teacher uses it.
 - The learner progress overview evaluates prerequisites and the visibility of sections. Other access restrictions apply
   on the course page but are not considered in the overview.
 - In a restored course, stored progress is rebuilt by a background task, mastered tiers are recorded again as learners

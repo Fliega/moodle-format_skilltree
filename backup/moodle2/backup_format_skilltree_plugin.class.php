@@ -37,7 +37,7 @@
  */
 class backup_format_skilltree_plugin extends backup_format_plugin {
     /**
-     * Course level: the prerequisite links.
+     * Course level: the prerequisite links and, with user data, the points earned before.
      *
      * @return backup_plugin_element
      */
@@ -55,6 +55,15 @@ class backup_format_skilltree_plugin extends backup_format_plugin {
         $wrapper->add_child($edges);
         $edges->add_child($edge);
         $edge->set_source_table('format_skilltree_edges', ['courseid' => backup::VAR_COURSEID], 'id ASC');
+
+        $points = new backup_nested_element('skilltree_points');
+        $point = new backup_nested_element('skilltree_point', ['id'], ['userid', 'xp', 'timecreated']);
+        $wrapper->add_child($points);
+        $points->add_child($point);
+        if ($this->get_setting_value('users')) {
+            $point->set_source_table('format_skilltree_xpimport', ['courseid' => backup::VAR_COURSEID], 'id ASC');
+            $point->annotate_ids('user', 'userid');
+        }
         return $plugin;
     }
 
@@ -71,7 +80,10 @@ class backup_format_skilltree_plugin extends backup_format_plugin {
         $node = new backup_nested_element(
             'skilltree_node',
             ['id'],
-            ['posx', 'posy', 'nodetier', 'icon', 'colorhex', 'xppoints', 'masteryrule', 'timecreated', 'timemodified']
+            [
+                'posx', 'posy', 'nodetier', 'icon', 'colorhex', 'xppoints', 'masteryrule', 'issidequest', 'testoutcmid',
+                'testoutmingrade', 'timecreated', 'timemodified',
+            ]
         );
         $wrapper->add_child($node);
         $node->set_source_table('format_skilltree_nodes', ['sectionid' => backup::VAR_SECTIONID]);

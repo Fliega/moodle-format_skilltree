@@ -568,6 +568,10 @@
     cursor: pointer;
 }
 
+.format-skilltree .st-minimap[hidden] {
+    display: none;
+}
+
 .format-skilltree .st-minimap svg {
     display: block;
 }
@@ -756,7 +760,7 @@
 
 .format-skilltree .st-addlink {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: .4rem;
     margin-bottom: .75rem;
 }
@@ -1049,7 +1053,7 @@
     gap: .375rem;
 }
 
-.format-skilltree .st-swatch {
+.format-skilltree .st-legend .st-swatch {
     display: inline-block;
     width: .75rem;
     height: .75rem;
@@ -1369,4 +1373,295 @@
     border-radius: var(--st-radius);
     color: var(--st-muted);
     text-align: center;
+}
+
+/* Side-quests. */
+.format-skilltree .st-star {
+    display: none;
+    color: inherit;
+}
+
+.format-skilltree .st-node.is-sidequest .st-star,
+.format-skilltree .st-strip .st-star,
+.format-skilltree .st-pill .st-star {
+    display: inline-block;
+}
+
+.format-skilltree .st-node.is-sidequest {
+    border-style: dashed;
+    border-width: 2px;
+}
+
+.format-skilltree .st-testout {
+    padding: .5rem .75rem;
+    border: 1px solid color-mix(in srgb, var(--st-progress) 40%, transparent);
+    border-radius: .5rem;
+    background: color-mix(in srgb, var(--st-progress) 8%, transparent);
+}
+
+/* Help while building a map. */
+.format-skilltree .st-tools {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+}
+
+.format-skilltree .st-start {
+    padding: 1rem;
+    margin-bottom: .75rem;
+    border: 1px solid var(--st-border);
+    border-radius: var(--st-radius);
+    background: var(--st-surface);
+}
+
+.format-skilltree .st-start[hidden],
+.format-skilltree .st-guide[hidden] {
+    display: none;
+}
+
+.format-skilltree .st-start-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: .75rem;
+}
+
+.format-skilltree .st-start-option {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--st-border);
+    border-radius: .65rem;
+    background: var(--st-tint);
+    color: var(--st-text);
+    font-size: .9rem;
+    text-align: start;
+    text-decoration: none;
+}
+
+.format-skilltree .st-start-option:hover {
+    border-color: var(--st-progress);
+}
+
+.format-skilltree .st-start-option:focus-visible {
+    outline: 3px solid var(--st-focus);
+    outline-offset: 2px;
+}
+
+.format-skilltree .st-guide {
+    padding: .5rem 1rem;
+    margin-bottom: .75rem;
+    border: 1px solid var(--st-progress);
+    border-inline-start-width: 4px;
+    border-radius: .5rem;
+    background: color-mix(in srgb, var(--st-progress) 8%, transparent);
+}
+
+.format-skilltree .st-issues summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.format-skilltree .st-issues .btn-link {
+    padding: 0 .35rem;
+}
+
+.format-skilltree .st-edge-labels .st-edge-label {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.format-skilltree .st-edge-rubber {
+    stroke: var(--st-progress);
+    stroke-width: 3;
+    stroke-dasharray: 4 4;
+}
+
+.format-skilltree .st-node-item.is-target .st-node {
+    outline: 3px solid var(--st-progress);
+    outline-offset: 2px;
+}
+
+.format-skilltree .st-node-item.is-blocked {
+    opacity: .4;
+}
+
+.format-skilltree .st-linking .st-node {
+    cursor: crosshair;
+}
+
+/* Metro look: every skill is a station on the line of its tier. */
+.format-skilltree .st-skin-metro .st-map {
+    background-image: none;
+}
+
+.format-skilltree .st-skin-metro .st-edge {
+    stroke: var(--st-tier, var(--st-edge-color));
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.format-skilltree .st-skin-metro .st-edge-recommended {
+    stroke-width: 4;
+    stroke-dasharray: 2 9;
+}
+
+.format-skilltree .st-skin-metro .st-edges marker {
+    display: none;
+}
+
+.format-skilltree .st-skin-metro .st-node {
+    align-items: center;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.format-skilltree .st-skin-metro .st-node-head {
+    position: relative;
+    flex-direction: column;
+    gap: .3rem;
+    width: 100%;
+    min-height: 0;
+    padding: 12px 0 0;
+    background: transparent;
+    color: var(--st-text);
+    font-weight: 700;
+}
+
+.format-skilltree .st-skin-metro .st-node-head [data-region="st-node-icon"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 5px solid var(--st-tier, var(--st-c));
+    border-radius: 50%;
+    background: var(--st-surface);
+    color: var(--st-text);
+    font-size: .8rem;
+}
+
+.format-skilltree .st-skin-metro .st-node.st-state-mastered [data-region="st-node-icon"] {
+    background: var(--st-tier, var(--st-c));
+    color: var(--st-on-colour);
+}
+
+.format-skilltree .st-skin-metro .st-node.st-state-locked [data-region="st-node-icon"] {
+    border-color: var(--st-locked);
+    color: var(--st-locked);
+}
+
+.format-skilltree .st-skin-metro .st-node.is-sidequest [data-region="st-node-icon"] {
+    border-style: dashed;
+}
+
+.format-skilltree .st-skin-metro .st-node-name {
+    flex: 0 1 auto;
+    max-width: 100%;
+    padding: 0 .4rem;
+    border-radius: .3rem;
+    background: var(--st-surface);
+}
+
+.format-skilltree .st-skin-metro .st-node .st-star,
+.format-skilltree .st-skin-metro .st-node .st-node-done {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 14px);
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--st-surface);
+    color: var(--st-text);
+}
+
+.format-skilltree .st-skin-metro .st-node .st-star {
+    left: calc(50% - 32px);
+}
+
+.format-skilltree .st-skin-metro .st-node .st-node-done {
+    color: var(--st-mastered);
+}
+
+.format-skilltree .st-skin-metro .st-node-body {
+    flex: 0 0 auto;
+    padding: 2px 0 0;
+}
+
+.format-skilltree .st-skin-metro .st-node-body .st-node-row:not(:first-child),
+.format-skilltree .st-skin-metro .st-node-body .st-pill-xp {
+    display: none;
+}
+
+.format-skilltree .st-skin-metro .st-node-body .st-pill-state {
+    background: color-mix(in srgb, var(--st-c) 14%, var(--st-surface));
+}
+
+/* Constellation look: glowing skills on a night sky. Only the map is dark, the panels keep the colours of the site. */
+.format-skilltree .st-skin-constellation .st-viewport {
+    --st-surface: #101a3a;
+    --st-text: #eef2ff;
+    --st-muted: #c3cdf0;
+    --st-border: #3a4a80;
+    --st-tint: #1d2a55;
+    --st-mastered: #34d399;
+    --st-progress: #a5b4fc;
+    --st-available: #60a5fa;
+    --st-locked: #94a3b8;
+    --st-edge-color: #7487c4;
+    --st-xp-tint: #3b2f14;
+    --st-focus: #fde68a;
+    color: var(--st-text);
+    background-color: #0a1128;
+    background-image:
+        radial-gradient(circle at 20% 30%, rgb(255 255 255 / 70%) 1px, transparent 1.5px),
+        radial-gradient(circle at 70% 15%, rgb(255 255 255 / 45%) 1px, transparent 1.5px),
+        radial-gradient(circle at 45% 75%, rgb(255 255 255 / 55%) 1px, transparent 1.5px),
+        radial-gradient(circle at 88% 62%, rgb(255 255 255 / 40%) 1px, transparent 1.5px);
+    background-size: 160px 160px, 210px 210px, 270px 270px, 190px 190px;
+}
+
+.format-skilltree .st-skin-constellation .st-node {
+    border-color: var(--st-c);
+    border-radius: 1.4rem;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--st-c) 55%, transparent);
+}
+
+.format-skilltree .st-skin-constellation .st-node.st-state-locked {
+    background: var(--st-surface);
+    box-shadow: none;
+}
+
+.format-skilltree .st-skin-constellation .st-node-head {
+    padding-inline: .9rem;
+    background: transparent;
+    color: var(--st-text);
+}
+
+.format-skilltree .st-skin-constellation .st-node-head [data-region="st-node-icon"],
+.format-skilltree .st-skin-constellation .st-node-done {
+    color: var(--st-c);
+}
+
+.format-skilltree .st-skin-constellation .st-node-body {
+    padding-inline: .9rem;
+}
+
+.format-skilltree .st-skin-constellation .st-pill-xp {
+    color: #fcd34d;
+}
+
+.format-skilltree .st-skin-constellation .st-edge {
+    stroke-width: 1.5;
+}
+
+.format-skilltree .st-skin-constellation .st-edge.is-met {
+    stroke-width: 2.5;
 }

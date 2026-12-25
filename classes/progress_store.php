@@ -57,7 +57,7 @@ class progress_store {
      */
     public static function skill_sections(stdClass $course, array $graph): array {
         $result = [];
-        foreach (awards::tier_sections($course, $graph) as $sectionids) {
+        foreach (awards::tier_sections($course, $graph, true) as $sectionids) {
             $result = array_merge($result, $sectionids);
         }
         sort($result);
@@ -85,6 +85,9 @@ class progress_store {
     public static function refresh_user(stdClass $course, int $userid): array {
         $graph = manager::get_graph((int) $course->id);
         $states = progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
+        if (testout::complete_skills($course, $userid, $states)) {
+            $states = progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
+        }
         if (self::is_learner($course, $userid)) {
             $existing = self::existing_rows((int) $course->id, [$userid]);
             self::save((int) $course->id, $userid, self::skill_sections($course, $graph), $states, $existing[$userid] ?? []);
@@ -123,6 +126,9 @@ class progress_store {
             $states = progress::get_states_for_users($course, $chunk, $graph['nodes'], $graph['edges']);
             $existing = self::existing_rows($courseid, $chunk);
             foreach ($chunk as $userid) {
+                if (testout::complete_skills($course, $userid, $states[$userid] ?? [])) {
+                    $states[$userid] = progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
+                }
                 self::save($courseid, $userid, $sectionids, $states[$userid] ?? [], $existing[$userid] ?? []);
             }
         }

@@ -1,0 +1,39 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_skilltree/issues
+
+    Findings and suggestions of the map editor, as a list.
+
+    Example context (json):
+    {
+        "issues": [
+            {"type": "untracked", "message": "No activity with completion tracking: Loops.", "blocking": false, "hasids": true, "ids": "12 14",
+            "isautobuild": false, "url": "https://example.com/course/editbulkcompletion.php?id=2", "actionlabel": "Set up completion"}
+        ]
+    }
+}}
+<ul class="mb-0">
+    {{#issues}}
+    <li data-type="{{type}}"{{#blocking}} class="st-issue-blocking"{{/blocking}}>
+        <span>{{message}}</span>
+        {{#hasids}}<button type="button" class="btn btn-sm btn-link" data-action="st-show-skills" data-ids="{{ids}}">{{#str}} showonmap, format_skilltree {{/str}}</button>{{/hasids}}
+        {{#isautobuild}}<button type="button" class="btn btn-sm btn-link" data-action="st-autobuild">{{#str}} lintaction_autobuild, format_skilltree {{/str}}</button>{{/isautobuild}}
+        {{#url}}<a class="btn btn-sm btn-link" href="{{url}}">{{actionlabel}}</a>{{/url}}
+    </li>
+    {{/issues}}
+</ul>

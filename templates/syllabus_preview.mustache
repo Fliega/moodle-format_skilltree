@@ -1,0 +1,53 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_skilltree/syllabus_preview
+
+    Proposal made from a syllabus, for the teacher to check.
+
+    Example context (json):
+    {
+        "isnew": true, "dirty": false,
+        "skills": [
+            {"name": "Variables", "tierlabel": "Foundation", "issidequest": false, "requires": ""},
+            {"name": "Loops", "tierlabel": "Core", "issidequest": false, "requires": "Variables"}
+        ]
+    }
+}}
+<div data-region="st-syllabus-preview">
+    <p>{{#isnew}}{{#str}} syllabus_checknew, format_skilltree {{/str}}{{/isnew}}{{^isnew}}{{#str}} syllabus_check, format_skilltree {{/str}}{{/isnew}}{{#dirty}} {{#str}} addskill_saves, format_skilltree {{/str}}{{/dirty}}</p>
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} skillinfo, format_skilltree {{/str}}</th>
+                    <th scope="col">{{#str}} nodetier, format_skilltree {{/str}}</th>
+                    <th scope="col">{{#str}} prerequisites, format_skilltree {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#skills}}
+                <tr>
+                    <th scope="row">{{name}}</th>
+                    <td>{{tierlabel}}{{#issidequest}}, {{#str}} sidequest, format_skilltree {{/str}}{{/issidequest}}</td>
+                    <td>{{requires}}</td>
+                </tr>
+                {{/skills}}
+            </tbody>
+        </table>
+    </div>
+</div>

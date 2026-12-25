@@ -163,8 +163,55 @@ final class skillmap_test extends \advanced_testcase {
         $this->assertTrue($map['editing']);
         $this->assertCount(4, $map['editor']['tiers']);
         $this->assertCount(count(skillmap::COLOURS), $map['editor']['colours']);
-        $this->assertSame(['orphan'], array_unique(array_column($map['issues'], 'type')));
+        $this->assertSame(['empty', 'unnamed'], array_column($map['issues'], 'type'));
+        $this->assertFalse($map['start']);
         $this->assertSame('AND', $map['edges'][0]['typelabel']);
+
+        // One link among many skills, as from an access restriction of an older course, is not a map yet.
+        course_create_section($this->course);
+        course_create_section($this->course);
+        $map = (new skillmap(course_get_format($this->course), (int) $this->teacher->id))->export(true);
+        $this->assertTrue($map['start']);
+    }
+
+    /**
+     * The look applies to learners only, and side-quests stay out of the totals.
+     */
+    public function test_skin_and_sidequest(): void {
+        global $DB;
+        $DB->set_field('format_skilltree_nodes', 'issidequest', 1, ['sectionid' => $this->sections[2]]);
+        course_get_format($this->course)->update_course_format_options(['mapskin' => 'metro']);
+        $DB->insert_record('format_skilltree_xpimport', [
+            'courseid' => $this->course->id, 'userid' => $this->student->id, 'xp' => 70, 'timecreated' => time(),
+        ]);
+        $this->setUser($this->student);
+        $map = (new skillmap(course_get_format($this->course), (int) $this->student->id))->export(false);
+        $this->assertSame('metro', $map['skin']);
+        $this->assertStringStartsWith('M', $map['edges'][0]['path']);
+        $this->assertStringNotContainsString('C', $map['edges'][0]['path']);
+        $this->assertSame(1, $map['summary']['sidequeststotal']);
+        $this->assertSame(count($map['nodes']) - 1, $map['summary']['total']);
+        $this->assertSame(70, $map['summary']['xpbefore']);
+
+        $this->setUser($this->teacher);
+        $map = (new skillmap(course_get_format($this->course), (int) $this->teacher->id))->export(true);
+        $this->assertSame('academic', $map['skin']);
+        $this->assertSame('academic', \format_skilltree::clean_skin('<script>'));
+    }
+
+    /**
+     * Metro lines only run straight or at 45 degrees.
+     */
+    public function test_metro_geometry(): void {
+        foreach ([[0, 300], [400, 0], [240, 160], [-240, 160], [160, 160], [500, -80]] as [$dx, $dy]) {
+            preg_match_all('/(-?\d+) (-?\d+)/', skillmap::metro_path(600, 600, 600 + $dx, 600 + $dy), $m);
+            for ($i = 1; $i < count($m[1]); $i++) {
+                $x = abs((int) $m[1][$i] - (int) $m[1][$i - 1]);
+                $y = abs((int) $m[2][$i] - (int) $m[2][$i - 1]);
+                $this->assertTrue($x === 0 || $y === 0 || abs($x - $y) <= 1, "{$dx},{$dy}: {$x},{$y}");
+            }
+        }
+        $this->assertSame('', skillmap::metro_path(5, 5, 5, 5));
     }
 
     /**

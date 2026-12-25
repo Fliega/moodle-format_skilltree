@@ -55,6 +55,14 @@ $observers = [
         'callback' => '\format_skilltree\observer::progress_changed',
     ],
     [
+        'eventname' => '\core\event\grade_item_updated',
+        'callback' => '\format_skilltree\observer::grade_items_changed',
+    ],
+    [
+        'eventname' => '\core\event\grade_item_deleted',
+        'callback' => '\format_skilltree\observer::grade_items_changed',
+    ],
+    [
         'eventname' => '\core\event\user_enrolment_created',
         'callback' => '\format_skilltree\observer::learners_changed',
     ],
