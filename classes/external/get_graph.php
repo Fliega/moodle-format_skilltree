@@ -31,7 +31,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
-use format_skilltree\graph\layout_engine;
+use format_skilltree\graph\advisor;
 use format_skilltree\graph\progress;
 use format_skilltree\manager;
 use format_skilltree\privacy\provider;
@@ -74,6 +74,7 @@ class get_graph extends external_api {
         $format = course_get_format($course);
         $canedit = has_capability('format/skilltree:managegraph', $context);
 
+        manager::require_skilltree_course($courseid);
         $graph = manager::get_graph($courseid);
         $states = progress::get_states($course, (int) $USER->id, $graph['nodes'], $graph['edges']);
         $nodes = [];
@@ -104,7 +105,7 @@ class get_graph extends external_api {
             'canedit' => $canedit,
             'nodes' => array_values($nodes),
             'edges' => $edges,
-            'issues' => $canedit ? layout_engine::lint(array_keys($nodes), manager::links($graph['edges'])) : [],
+            'issues' => $canedit ? advisor::issues($course) : [],
         ];
     }
 
@@ -147,6 +148,10 @@ class get_graph extends external_api {
             'colorhex' => (string) ($node->colorhex ?? ''),
             'xppoints' => (int) $node->xppoints,
             'masteryrule' => (string) ($node->masteryrule ?? ''),
+            'issidequest' => !empty($node->issidequest),
+            'testoutcmid' => (int) ($node->testoutcmid ?? 0),
+            'testoutmingrade' => (float) ($node->testoutmingrade ?? 0),
+            'testedout' => $state['testedout'],
             'state' => $state['state'],
             'done' => $state['done'],
             'total' => $state['total'],
@@ -181,6 +186,10 @@ class get_graph extends external_api {
                 'colorhex' => new external_value(PARAM_RAW, 'Accent colour #rrggbb, empty for the theme colour'),
                 'xppoints' => new external_value(PARAM_INT, 'XP for mastering the skill'),
                 'masteryrule' => new external_value(PARAM_RAW, 'Mastery rule JSON, empty for all activities complete'),
+                'issidequest' => new external_value(PARAM_BOOL, 'Whether the skill is an optional side-quest'),
+                'testoutcmid' => new external_value(PARAM_INT, 'Activity that masters the whole skill, 0 for none'),
+                'testoutmingrade' => new external_value(PARAM_FLOAT, 'Lowest test-out grade in percent, 0 when completion decides'),
+                'testedout' => new external_value(PARAM_BOOL, 'Whether the user has passed the test-out activity'),
                 'state' => new external_value(PARAM_ALPHAEXT, 'locked, available, in_progress or mastered'),
                 'done' => new external_value(PARAM_INT, 'Tracked activities completed'),
                 'total' => new external_value(PARAM_INT, 'Tracked activities'),
@@ -216,9 +225,11 @@ class get_graph extends external_api {
      */
     public static function issue_structure(): external_single_structure {
         return new external_single_structure([
-            'type' => new external_value(PARAM_ALPHA, 'unknown, selfloop, duplicate, cycle or orphan'),
+            'type' => new external_value(PARAM_ALPHA, 'Finding, for example cycle, orphan, untracked or empty'),
             'blocking' => new external_value(PARAM_BOOL, 'Whether the issue stops saving'),
             'ids' => new external_multiple_structure(new external_value(PARAM_INT, 'Section id')),
+            'action' => new external_value(PARAM_ALPHA, 'What helps: autobuild, completion, bulkcompletion, importxp or empty'),
+            'url' => new external_value(PARAM_URL, 'Page of the action, empty for none'),
         ]);
     }
 }

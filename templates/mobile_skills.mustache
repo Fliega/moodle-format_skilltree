@@ -55,6 +55,8 @@
             <h2>{{name}}</h2>
             <p>{{statelabel}} &middot; {{tierlabel}}{{#hasxp}} &middot; {{#str}} xpplus, format_skilltree, {{xppoints}} {{/str}}{{/hasxp}}</p>
             {{#hastotal}}{{^islocked}}<p>{{#str}} activitiesdone, format_skilltree, { "done": {{done}}, "total": {{total}} } {{/str}}</p>{{/islocked}}{{/hastotal}}
+            {{#issidequest}}<p>{{#str}} sidequest, format_skilltree {{/str}}</p>{{/issidequest}}
+            {{#testout}}<p>{{text}}</p>{{/testout}}
             {{#hasmissing}}<p>{{#str}} requiresshort, format_skilltree, {{requiresnames}} {{/str}}</p>{{/hasmissing}}
         </ion-label>
     </ion-item>

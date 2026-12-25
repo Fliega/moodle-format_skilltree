@@ -6,7 +6,7 @@ Skill tree Course Format: skill map with prerequisites
 
 ## Short summary
 
-Course format that shows sections as a skill map with prerequisites, progress, XP and badges. Teachers draw learning paths, students see what is open and what comes next. For Moodle 4.5 to 5.3.
+Course format that shows sections as a skill map with prerequisites, progress, XP and badges. Turn an existing course into learning paths; students see what is open and what comes next. For Moodle 4.5 to 5.3.
 
 ## Description
 
@@ -22,16 +22,21 @@ Skills give experience points and belong to a tier: foundation, core, elective o
 
 ### How teachers build it
 
-- Turn editing on, move the skills with the mouse or the arrow keys, and connect them.
+- Let Auto-Build propose a map from the sections and restrictions you already have, then correct it.
+- Or select Link skills and click the skills in the order students should take them. Skills that would create a loop are faded.
+- Mark optional topics as side-quests. They give bonus points and never block the main path.
+- Allow testing out: a student who reaches, for example, 80% in one quiz masters the whole skill.
 - Choose whether all linked skills are needed, one of several is enough, or a link is only a recommendation.
-- Decide whether completed activities or a minimum average grade count as mastery.
-- Pick a layout: prerequisite graph, specialisation tracks, constellation or milestone path.
+- Decide whether completed activities or a minimum grade count as mastery.
+- Pick a layout, such as specialisation tracks or a milestone path, and a look: cards, metro or night sky.
 
 Students see changes only after Save map. A finished map can be saved as a template, used in other courses or moved to another site as a file. Templates contain the structure of the map but no activities.
 
 ### Using it in an existing course
 
-The format uses ordinary sections, activity completion and access restrictions, so gradebook and reports work as before. When you switch a course to it, existing completion restrictions are shown as links. When a prerequisite is enforced, the format adds the matching restriction to the section and keeps the ones you have set yourself.
+The format uses ordinary sections, activity completion and access restrictions, so gradebook and reports work as before. When you switch a course to it, sections, activities and grades stay as they are. Completion and grade restrictions can become links, and suggestions point out what is missing, for example a topic without completion tracking. Nothing changes for students until you save. When a prerequisite is enforced, the format adds the matching restriction to the section and keeps the ones you have set yourself.
+
+If the course used the Level Up XP block, its points can be imported once, so that nobody starts from zero. The block is not changed.
 
 ### Following the progress of a class
 
@@ -43,20 +48,24 @@ Editing teachers and managers arrange the map and save templates. Non-editing te
 
 ### Stored data
 
-For each student, the format stores the state of each skill, points, finished tiers and the preferred view. Templates keep the name of their author and are visible to other teachers of the site. All data stays in your Moodle database, and no external service is used. The Privacy API covers export and deletion; after a deletion request, a template remains without its author.
+For each student, the format stores the state of each skill, points, finished tiers and the preferred view. Imported points are kept as one number per student. Templates keep the name of their author and are visible to other teachers of the site. All data stays in your Moodle database. The Privacy API covers export and deletion; after a deletion request, a template remains without its author.
+
+### Optional syllabus helper
+
+If your site has an AI provider set up in Moodle, teachers can paste a syllabus and get a proposed map to check. The text and the section names then go to that provider; student data does not. Without a provider, the helper is not shown, and everything else works without it.
 
 ### Setting up a course
 
 1. Install the plugin. It has no dependencies.
 2. In the course settings, set the course format to Skill tree and enable completion tracking.
 3. Give the activities completion conditions. Without them, a skill cannot be mastered by completion.
-4. Turn editing on, link the skills and select Save map.
+4. Turn editing on, choose Build it for me or link the skills yourself, and select Save map.
 
 Defaults for new courses are under Site administration > Plugins > Course formats > Skill tree.
 
 ### Limits
 
-- The enforced restriction checks activity completion. If a skill is mastered by grade, the map and the restriction can differ.
+- A hidden grade does not count on the map until it is released, but Moodle restrictions already use it.
 - The progress page considers prerequisites and hidden sections, but no other access restrictions.
 - Course backups include the map. Finished tiers are not included and are recorded again as students continue; badges must be linked again.
 - Reports and badges for earlier achievements depend on cron.

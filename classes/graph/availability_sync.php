@@ -33,7 +33,9 @@ use stdClass;
 /**
  * Two-way bridge between prerequisite links and the section "availability" JSON.
  *
- * For a link A to B, section B gets a completion condition for every activity in A that tracks completion.
+ * For a link A to B, section B gets the conditions that mean "A is mastered": a completion condition for every tracked
+ * activity in A, or a grade condition for every graded one when A is mastered by grade. A test-out activity is an
+ * alternative to all of them.
  * The conditions the format adds are kept as one nested block, and a copy of that block is stored in the
  * hidden section option 'skilltreesync'. On the next sync only that block is replaced, so restrictions
  * added by the teacher stay untouched.
@@ -46,27 +48,6 @@ use stdClass;
 class availability_sync {
     /** @var string Section format option holding the block this format last wrote. */
     public const OPTION = 'skilltreesync';
-
-    /**
-     * Completion conditions that mean "every tracked activity in the section is complete".
-     *
-     * @param course_modinfo $modinfo Course module info.
-     * @param int $sectionid Section id.
-     * @return stdClass|null A condition or nested tree, or null when the section tracks no activity.
-     */
-    public static function mastery_condition(course_modinfo $modinfo, int $sectionid): ?stdClass {
-        $conditions = [];
-        foreach (self::tracked_cms($modinfo, $sectionid) as $cm) {
-            $conditions[] = (object) ['type' => 'completion', 'cm' => (int) $cm->id, 'e' => COMPLETION_COMPLETE];
-        }
-        if (!$conditions) {
-            return null;
-        }
-        if (count($conditions) === 1) {
-            return $conditions[0];
-        }
-        return (object) ['op' => tree::OP_AND, 'c' => $conditions];
-    }
 
     /**
      * Activities of a section that track completion and are not being deleted.
@@ -96,12 +77,12 @@ class availability_sync {
      * "and" links must all be met; of the "or" links one is enough. "recommended" links and links with
      * syncavailability off add nothing. A prerequisite section without tracked activities is always met.
      *
-     * @param course_modinfo $modinfo Course module info.
+     * @param array $requirements Requirements per section id from {@see mastery::requirements()}.
      * @param int $sectionid Target section id.
      * @param stdClass[] $edges All edges of the course.
      * @return stdClass|null
      */
-    public static function build_block(course_modinfo $modinfo, int $sectionid, array $edges): ?stdClass {
+    public static function build_block(array $requirements, int $sectionid, array $edges): ?stdClass {
         $all = [];
         $any = [];
         $anymet = false;
@@ -109,7 +90,8 @@ class availability_sync {
             if ((int) $edge->tosectionid !== $sectionid || empty($edge->syncavailability) || $edge->edgetype === 'recommended') {
                 continue;
             }
-            $condition = self::mastery_condition($modinfo, (int) $edge->fromsectionid);
+            $requirement = $requirements[(int) $edge->fromsectionid] ?? null;
+            $condition = $requirement ? mastery::condition($requirement) : null;
             if ($edge->edgetype === 'or') {
                 $anymet = $anymet || $condition === null;
                 $any[] = $condition;
@@ -231,16 +213,23 @@ class availability_sync {
      * @return int Number of sections changed.
      */
     public static function sync_course(stdClass $course, array $edges): int {
+        global $DB;
         $changed = 0;
         $modinfo = get_fast_modinfo($course);
+        $nodes = $DB->get_records(
+            'format_skilltree_nodes',
+            ['courseid' => $course->id],
+            '',
+            'sectionid, masteryrule, testoutcmid, testoutmingrade'
+        );
+        $requirements = mastery::requirements($modinfo, $nodes);
         foreach ($modinfo->get_section_info_all() as $section) {
             if (!$section->section) {
                 continue;
             }
-            $block = self::build_block($modinfo, (int) $section->id, $edges);
+            $block = self::build_block($requirements, (int) $section->id, $edges);
             if (self::apply($course, $section, $block)) {
                 $changed++;
-                $modinfo = get_fast_modinfo($course);
             }
         }
         return $changed;
@@ -249,22 +238,35 @@ class availability_sync {
     /**
      * Reads prerequisite links from existing section restrictions.
      *
-     * A completion condition on section B for an activity in another section A becomes a link A to B.
+     * A completion or minimum grade condition on section B for an activity in another section A becomes a link A to B.
      *
      * @param stdClass $course Course record.
-     * @return array List of [fromsectionid, tosectionid] pairs.
+     * @return array List of [fromsectionid, tosectionid, edgetype], where edgetype is "and" or "or".
      */
     public static function read_links(stdClass $course): array {
+        global $DB;
         $modinfo = get_fast_modinfo($course);
+        $sectionofitem = null;
         $links = [];
         foreach ($modinfo->get_section_info_all() as $section) {
             if (!$section->section || empty($section->availability)) {
                 continue;
             }
-            foreach (self::completion_cmids(json_decode($section->availability)) as $cmid) {
-                $cm = $modinfo->get_cms()[$cmid] ?? null;
-                if ($cm && (int) $cm->section !== (int) $section->id) {
-                    $links[$cm->section . '-' . $section->id] = [(int) $cm->section, (int) $section->id];
+            foreach (self::required_activities(json_decode($section->availability)) as [$type, $id, $edgetype]) {
+                if ($type === 'grade' && $sectionofitem === null) {
+                    $sectionofitem = $DB->get_records_sql_menu(
+                        "SELECT gi.id, cm.section
+                           FROM {grade_items} gi
+                           JOIN {modules} m ON m.name = gi.itemmodule
+                           JOIN {course_modules} cm ON cm.module = m.id AND cm.instance = gi.iteminstance
+                          WHERE gi.courseid = ? AND gi.itemtype = 'mod' AND cm.course = gi.courseid",
+                        [$course->id]
+                    );
+                }
+                $from = $type === 'grade' ? (int) ($sectionofitem[$id] ?? 0) : (int) ($modinfo->get_cms()[$id]->section ?? 0);
+                $key = $from . '-' . $section->id;
+                if ($from && $from !== (int) $section->id && ($links[$key][2] ?? '') !== 'and') {
+                    $links[$key] = [$from, (int) $section->id, $edgetype];
                 }
             }
         }
@@ -272,12 +274,13 @@ class availability_sync {
     }
 
     /**
-     * Course module ids of "must be complete" conditions anywhere in a tree, outside negated branches.
+     * Activities that must be completed or graded, anywhere in a tree outside negated branches.
      *
      * @param mixed $node Decoded availability tree or condition.
-     * @return int[]
+     * @param string $edgetype "or" inside of a branch with alternatives.
+     * @return array List of [condition type, course module or grade item id, edgetype].
      */
-    protected static function completion_cmids($node): array {
+    protected static function required_activities($node, string $edgetype = 'and'): array {
         if (!is_object($node)) {
             return [];
         }
@@ -285,11 +288,15 @@ class availability_sync {
             if (in_array($node->op ?? '', [tree::OP_NOT_AND, tree::OP_NOT_OR], true)) {
                 return [];
             }
-            return array_merge([], ...array_map([self::class, 'completion_cmids'], $node->c));
+            $edgetype = ($node->op ?? '') === tree::OP_OR && count($node->c) > 1 ? 'or' : $edgetype;
+            return array_merge([], ...array_map(fn($child): array => self::required_activities($child, $edgetype), $node->c));
         }
         $complete = in_array((int) ($node->e ?? -1), [COMPLETION_COMPLETE, COMPLETION_COMPLETE_PASS], true);
         if (($node->type ?? '') === 'completion' && $complete && (int) ($node->cm ?? 0) > 0) {
-            return [(int) $node->cm];
+            return [['completion', (int) $node->cm, $edgetype]];
+        }
+        if (($node->type ?? '') === 'grade' && isset($node->min) && (int) ($node->id ?? 0) > 0) {
+            return [['grade', (int) $node->id, $edgetype]];
         }
         return [];
     }

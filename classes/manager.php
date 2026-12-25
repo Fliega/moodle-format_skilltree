@@ -66,6 +66,95 @@ class manager {
     }
 
     /**
+     * Stops a request for a course that uses another format.
+     *
+     * @param int $courseid Course id.
+     * @throws moodle_exception
+     */
+    public static function require_skilltree_course(int $courseid): void {
+        if (!self::is_skilltree_course($courseid)) {
+            throw new moodle_exception('notskilltree', 'format_skilltree');
+        }
+    }
+
+    /**
+     * Sections that are nodes of the map: not the pinned hub and not delegated to an activity.
+     *
+     * @param stdClass $course Course record.
+     * @return \section_info[] Keyed by section id, in course order.
+     */
+    public static function map_sections(stdClass $course): array {
+        $options = course_get_format($course)->get_format_options();
+        $sections = [];
+        foreach (get_fast_modinfo($course)->get_section_info_all() as $section) {
+            $ishub = !empty($options['pinhub']) && (int) $section->section === 0;
+            if (!$ishub && !(method_exists($section, 'is_delegated') && $section->is_delegated())) {
+                $sections[(int) $section->id] = $section;
+            }
+        }
+        return $sections;
+    }
+
+    /**
+     * Adds sections for new skills at the end of a course and places them under the existing map.
+     *
+     * @param int $courseid Course id.
+     * @param array $skills Skills with name, summary, nodetier, issidequest, posx and posy.
+     * @param array $links Links between them: from and to as indexes, and edgetype.
+     * @return int[] Ids of the new sections.
+     * @throws moodle_exception When the course cannot take that many sections or the links form a loop.
+     */
+    public static function add_skills(int $courseid, array $skills, array $links): array {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $course = get_course($courseid);
+        $format = course_get_format($course);
+        // Moodle 5.1 removed the limit on the number of sections.
+        if ((int) $CFG->branch < 501 && $format->get_last_section_number() + count($skills) > $format->get_max_sections()) {
+            throw new moodle_exception('maxsectionslimit', 'moodle', '', $format->get_max_sections());
+        }
+        $pairs = array_map(fn(array $link): array => [(int) $link['from'], (int) $link['to']], $links);
+        foreach (layout_engine::lint(array_keys($skills), $pairs) as $issue) {
+            if ($issue['blocking']) {
+                throw new moodle_exception('error:' . $issue['type'], 'format_skilltree', '', implode(', ', $issue['ids']));
+            }
+        }
+        $graph = self::get_graph($courseid);
+        $placed = array_intersect_key($graph['nodes'], self::map_sections($course));
+        $bottom = $placed ? max(array_map(fn(stdClass $node): int => (int) $node->posy, $placed)) + layout_engine::SPACING_Y : 0;
+
+        $transaction = $DB->start_delegated_transaction();
+        $ids = [];
+        $nodes = [];
+        foreach ($skills as $i => $skill) {
+            $section = course_create_section($courseid);
+            $name = \core_text::substr(trim(clean_param((string) $skill['name'], PARAM_TEXT)), 0, 255);
+            $summary = \core_text::substr(trim((string) ($skill['summary'] ?? '')), 0, 1000);
+            course_update_section($course, $section, [
+                'name' => $name,
+                'summary' => $summary === '' ? '' : \html_writer::tag('p', s($summary)),
+                'summaryformat' => FORMAT_HTML,
+            ]);
+            $ids[$i] = (int) $section->id;
+            $nodes[] = ['sectionid' => $ids[$i], 'posy' => (int) $skill['posy'] + $bottom]
+                + array_intersect_key($skill, array_flip(['posx', 'nodetier', 'issidequest']));
+        }
+        $edges = $graph['edges'];
+        foreach ($links as $link) {
+            $edges[] = [
+                'fromsectionid' => $ids[$link['from']],
+                'tosectionid' => $ids[$link['to']],
+                'edgetype' => $link['edgetype'],
+                'syncavailability' => (int) ($link['edgetype'] !== 'recommended'
+                    && !empty($format->get_format_options()['syncavailability'])),
+            ];
+        }
+        self::save_graph($courseid, $nodes, $edges);
+        $transaction->allow_commit();
+        return array_values($ids);
+    }
+
+    /**
      * Nodes and edges of a course, with a node for every section.
      *
      * @param int $courseid Course id.
@@ -181,7 +270,8 @@ class manager {
      * Nodes not listed keep their current values. Edges not listed are removed.
      *
      * @param int $courseid Course id.
-     * @param array $nodes Node data: sectionid, posx, posy and optionally nodetier, icon, colorhex, xppoints, masteryrule.
+     * @param array $nodes Node data: sectionid, posx, posy and optionally nodetier, icon, colorhex, xppoints, masteryrule,
+     *                     issidequest, testoutcmid, testoutmingrade.
      * @param array $edges Edge data: fromsectionid, tosectionid, edgetype, syncavailability.
      * @param string $source What made the change: editor, import, layout or template.
      * @return array Lint issues that do not block saving.
@@ -192,12 +282,18 @@ class manager {
         self::ensure_nodes($courseid);
         $sectionids = self::section_ids($courseid);
         $cleannodes = array_map([self::class, 'clean_node'], $nodes);
-        $cleanedges = array_map([self::class, 'clean_edge'], $edges);
+        $existing = $DB->get_records(
+            'format_skilltree_nodes',
+            ['courseid' => $courseid],
+            '',
+            'sectionid, id, issidequest'
+        );
+        self::check_testouts($courseid, $cleannodes);
+        $cleanedges = self::free_main_path(array_map([self::class, 'clean_edge'], $edges), $cleannodes, $existing);
         $issues = self::validate($sectionids, $cleannodes, $cleanedges);
 
         $transaction = $DB->start_delegated_transaction();
         $now = time();
-        $existing = $DB->get_records('format_skilltree_nodes', ['courseid' => $courseid], '', 'sectionid, id');
         foreach ($cleannodes as $node) {
             $node->id = $existing[$node->sectionid]->id;
             $node->timemodified = $now;
@@ -247,6 +343,51 @@ class manager {
     }
 
     /**
+     * Drops test-out activities that are not in the section of their skill.
+     *
+     * @param int $courseid Course id.
+     * @param stdClass[] $nodes Cleaned nodes, changed in place.
+     */
+    protected static function check_testouts(int $courseid, array $nodes): void {
+        global $DB;
+        $nodes = array_filter($nodes, fn(stdClass $node): bool => !empty($node->testoutcmid));
+        if (!$nodes) {
+            return;
+        }
+        $sections = $DB->get_records_menu('course_modules', ['course' => $courseid], '', 'id, section');
+        foreach ($nodes as $node) {
+            if ((int) ($sections[$node->testoutcmid] ?? 0) !== $node->sectionid) {
+                $node->testoutcmid = null;
+                $node->testoutmingrade = null;
+            }
+        }
+    }
+
+    /**
+     * Turns links that would make a side-quest compulsory for the main path into recommendations.
+     *
+     * @param stdClass[] $edges Cleaned edges.
+     * @param stdClass[] $nodes Cleaned nodes that are being saved.
+     * @param stdClass[] $existing Stored nodes keyed by section id.
+     * @return stdClass[]
+     */
+    protected static function free_main_path(array $edges, array $nodes, array $existing): array {
+        $sidequests = array_map(fn(stdClass $node): bool => !empty($node->issidequest), $existing);
+        foreach ($nodes as $node) {
+            if (isset($node->issidequest)) {
+                $sidequests[$node->sectionid] = (bool) $node->issidequest;
+            }
+        }
+        foreach ($edges as $edge) {
+            if (!empty($sidequests[$edge->fromsectionid]) && empty($sidequests[$edge->tosectionid])) {
+                $edge->edgetype = 'recommended';
+                $edge->syncavailability = 0;
+            }
+        }
+        return $edges;
+    }
+
+    /**
      * Cleans one node from the editor.
      *
      * @param array|stdClass $data Raw node.
@@ -275,6 +416,14 @@ class manager {
         }
         if (array_key_exists('masteryrule', $data)) {
             $node->masteryrule = self::clean_rule($data['masteryrule']);
+        }
+        if (array_key_exists('issidequest', $data)) {
+            $node->issidequest = empty($data['issidequest']) ? 0 : 1;
+        }
+        if (array_key_exists('testoutcmid', $data)) {
+            $node->testoutcmid = max(0, clean_param($data['testoutcmid'] ?? 0, PARAM_INT)) ?: null;
+            $min = max(0, min(100, (float) ($data['testoutmingrade'] ?? 0)));
+            $node->testoutmingrade = $node->testoutcmid && $min > 0 ? $min : null;
         }
         return $node;
     }
@@ -325,17 +474,17 @@ class manager {
         $sectionids = self::section_ids($courseid);
         $kept = [];
         foreach ($links as $link) {
-            if (layout_engine::find_cycle($sectionids, array_merge($kept, [$link])) === null) {
+            if (layout_engine::find_cycle($sectionids, array_merge(self::pairs($kept), self::pairs([$link]))) === null) {
                 $kept[] = $link;
             }
         }
         $DB->delete_records('format_skilltree_nodes', ['courseid' => $courseid]);
         $DB->delete_records('format_skilltree_edges', ['courseid' => $courseid]);
         $edges = [];
-        foreach ($kept as [$from, $to]) {
-            $edges[] = ['fromsectionid' => $from, 'tosectionid' => $to, 'edgetype' => 'and', 'syncavailability' => 0];
+        foreach ($kept as [$from, $to, $type]) {
+            $edges[] = ['fromsectionid' => $from, 'tosectionid' => $to, 'edgetype' => $type, 'syncavailability' => 0];
         }
-        $positions = layout_engine::auto_layout($sectionids, $kept, self::tree_mode($courseid));
+        $positions = layout_engine::auto_layout($sectionids, self::pairs($kept), self::tree_mode($courseid));
         $nodes = [];
         foreach ($positions as $sectionid => [$x, $y]) {
             $nodes[] = ['sectionid' => $sectionid, 'posx' => $x, 'posy' => $y];
@@ -343,6 +492,16 @@ class manager {
         self::purge_cache($courseid);
         self::save_graph($courseid, $nodes, $edges, 'import');
         return count($kept);
+    }
+
+    /**
+     * Links without their type.
+     *
+     * @param array $links List of [fromsectionid, tosectionid, edgetype].
+     * @return array List of [fromsectionid, tosectionid].
+     */
+    protected static function pairs(array $links): array {
+        return array_map(fn(array $link): array => [$link[0], $link[1]], $links);
     }
 
     /**
@@ -407,6 +566,7 @@ class manager {
         $DB->delete_records('format_skilltree_nodes', ['courseid' => $courseid]);
         awards::delete_course_awards($courseid);
         progress_store::delete_course($courseid);
+        xp_import::delete_course($courseid);
         self::purge_cache($courseid);
     }
 }

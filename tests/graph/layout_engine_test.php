@@ -104,6 +104,24 @@ final class layout_engine_test extends \basic_testcase {
     }
 
     /**
+     * On the milestone path side branches get places of their own and never cut into the path.
+     */
+    public function test_path_layout_moves_branches_aside(): void {
+        $links = [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [4, 20], [2, 21], [2, 22], [2, 23], [2, 24]];
+        $points = layout_engine::auto_layout([1, 2, 20, 21, 22, 23, 24, 3, 4, 5, 6], $links, 'pathway');
+        $this->assertCount(11, array_unique(array_map(fn(array $point): string => implode(',', $point), $points)));
+        $this->assertSame([$points[4][0]], [$points[5][0]]);
+        foreach ([1, 2, 3] as $id) {
+            $this->assertSame($points[4][1], $points[$id][1]);
+        }
+        foreach ([20, 21, 22, 23, 24] as $id) {
+            $this->assertGreaterThan($points[4][1], $points[$id][1]);
+            $this->assertLessThan($points[5][1], $points[$id][1]);
+            $this->assertNotSame($points[4][0], $points[$id][0]);
+        }
+    }
+
+    /**
      * The linter reports blocking problems and orphans.
      */
     public function test_lint(): void {

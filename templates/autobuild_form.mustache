@@ -1,0 +1,52 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template format_skilltree/autobuild_form
+
+    Choices before a map is proposed from the sections of the course.
+
+    Example context (json):
+    {
+        "uniqid": "abc123", "links": 3, "lock": true, "hasprogress": false
+    }
+}}
+<div data-region="st-autobuild-form">
+    <p>{{#str}} autobuild_intro, format_skilltree {{/str}}</p>
+    {{#links}}<div class="alert alert-warning">{{#str}} autobuild_replaces, format_skilltree, {{links}} {{/str}}</div>{{/links}}
+    <fieldset class="mb-3">
+        <legend class="h6">{{#str}} autobuild_order, format_skilltree {{/str}}</legend>
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="enforce" value="0" id="st-{{uniqid}}-guide" {{^lock}}checked{{/lock}}>
+            <label class="form-check-label" for="st-{{uniqid}}-guide">
+                <strong>{{#str}} autobuild_guide, format_skilltree {{/str}}</strong>
+                <small class="d-block">{{#str}} autobuild_guide_desc, format_skilltree {{/str}}</small>
+            </label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="enforce" value="1" id="st-{{uniqid}}-lock" {{#lock}}checked{{/lock}}>
+            <label class="form-check-label" for="st-{{uniqid}}-lock">
+                <strong>{{#str}} autobuild_lock, format_skilltree {{/str}}</strong>
+                <small class="d-block">{{#str}} autobuild_lock_desc, format_skilltree {{/str}}</small>
+            </label>
+        </div>
+    </fieldset>
+    {{#hasprogress}}<div class="alert alert-info">{{#str}} autobuild_hasprogress, format_skilltree {{/str}}</div>{{/hasprogress}}
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="includeempty" value="1" id="st-{{uniqid}}-empty">
+        <label class="form-check-label" for="st-{{uniqid}}-empty">{{#str}} autobuild_includeempty, format_skilltree {{/str}}</label>
+    </div>
+</div>

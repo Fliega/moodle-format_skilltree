@@ -30,11 +30,16 @@ use completion_info;
 use context_course;
 use core_availability\info as availability_info;
 use format_skilltree\awards;
+use format_skilltree\ai\map_generator;
+use format_skilltree\graph\advisor;
 use format_skilltree\graph\layout_engine;
+use format_skilltree\graph\mastery;
 use format_skilltree\graph\progress;
 use format_skilltree\manager;
 use format_skilltree\privacy\provider;
 use format_skilltree\progress_store;
+use format_skilltree\testout;
+use format_skilltree\xp_import;
 use section_info;
 use stdClass;
 
@@ -61,6 +66,15 @@ class skillmap {
 
     /** @var int Circumference of the progress ring (radius 14). */
     public const RING = 88;
+
+    /** @var int Distance of the station centre from the top of a card in the metro look. */
+    public const STATION_TOP = 30;
+
+    /** @var int Distance between the station centre and the end of a line in the metro look. */
+    protected const STATION_GAP = 24;
+
+    /** @var int Skill names listed in one finding. */
+    protected const NAMES_PER_ISSUE = 5;
 
     /** @var int Width of the mini-map in pixels. */
     public const MINIMAP_WIDTH = 160;
@@ -111,6 +125,12 @@ class skillmap {
     /** @var bool Whether the user may arrange the map. */
     protected bool $canedit;
 
+    /** @var array Requirements per section id from the mastery class. */
+    protected array $requirements = [];
+
+    /** @var string Look of the map being exported. */
+    protected string $skin = \format_skilltree::SKIN_ACADEMIC;
+
     /**
      * Constructor.
      *
@@ -135,8 +155,14 @@ class skillmap {
         $editing = $editing && $this->canedit;
         $graph = manager::get_graph((int) $this->course->id);
         $states = progress::get_states($this->course, $this->userid, $graph['nodes'], $graph['edges']);
+        $this->requirements = mastery::requirements(get_fast_modinfo($this->course, $this->userid), $graph['nodes']);
+        // The editor needs the full cards with their link handles, so the other looks are for the learner view only.
+        $this->skin = $editing ? \format_skilltree::SKIN_ACADEMIC : \format_skilltree::clean_skin((string) $options['mapskin']);
         if (!$editing && progress_store::is_learner($this->course, $this->userid)) {
             // Releasing a hidden grade triggers no event for the learner, so tiers mastered that way are recorded here.
+            if (testout::complete_skills($this->course, $this->userid, $states)) {
+                $states = progress_store::refresh_user($this->course, $this->userid);
+            }
             if (awards::check_user($this->course, $this->userid, $states)) {
                 progress_store::refresh_user($this->course, $this->userid);
             }
@@ -165,11 +191,12 @@ class skillmap {
         $view = $view === \format_skilltree::VIEW_LIST && !$editing ? \format_skilltree::VIEW_LIST : \format_skilltree::VIEW_MAP;
         [$width, $height] = $this->extent($nodes);
         $next = $this->next_node($nodes);
-        $issues = $editing ? $this->export_issues($ids, $edges, $nodes) : [];
+        $issues = $editing ? $this->export_issues($nodes) : [];
 
         return [
             'courseid' => (int) $this->course->id,
             'treemode' => (string) $options['treemode'],
+            'skin' => $this->skin,
             'treemodelabel' => \format_skilltree::get_tree_mode_options()[$options['treemode']] ?? '',
             'editing' => $editing,
             'canedit' => $this->canedit,
@@ -188,7 +215,9 @@ class skillmap {
             'next' => $next,
             'issues' => $issues,
             'hasissues' => !empty($issues),
+            'issuecount' => count($issues),
             'editor' => $editing ? $this->editor_options($options) : null,
+            'start' => $editing && $this->is_unbuilt($nodes, $edges),
             'progressurl' => $this->progress_url(),
             'templatesurl' => $editing ? $this->templates_url() : null,
         ];
@@ -237,6 +266,7 @@ class skillmap {
                 $missing[] = ['sectionid' => $sectionid, 'name' => $this->format->get_plain_section_name($sections[$sectionid])];
             }
         }
+        $bycompletion = $this->requirements[(int) $section->id]['min'] === null;
         $activities = $this->activities($section);
         $name = $this->format->get_plain_section_name($section);
         return [
@@ -255,7 +285,7 @@ class skillmap {
             'hasxp' => (int) $node->xppoints > 0,
             'rule' => $rule['type'],
             'rulemin' => $rule['min'] ?? 80,
-            'criteria' => $this->criteria($rule, $state),
+            'criteria' => $this->criteria($rule, $state + ['bycompletion' => $bycompletion]),
             'state' => $state['state'],
             'statelabel' => get_string('state_' . $state['state'], 'format_skilltree'),
             'stateicon' => self::STATE_ICONS[$state['state']],
@@ -269,6 +299,11 @@ class skillmap {
             'percent' => $state['percent'],
             'ringdash' => (int) round(self::RING * $state['percent'] / 100),
             'xp' => $state['xp'],
+            'issidequest' => !empty($node->issidequest),
+            'testedout' => $state['testedout'],
+            'testoutcmid' => (int) ($node->testoutcmid ?? 0),
+            'testoutmin' => (int) round((float) ($node->testoutmingrade ?? 0)),
+            'testout' => $state['state'] === progress::STATE_MASTERED ? null : $this->testout((int) $section->id),
             'missing' => $missing,
             'hasmissing' => !empty($missing),
             'hidden' => !$section->visible,
@@ -282,6 +317,28 @@ class skillmap {
     }
 
     /**
+     * The offer to master a skill with one activity, while the learner can use it.
+     *
+     * @param int $sectionid Section id.
+     * @return array|null text and url.
+     */
+    protected function testout(int $sectionid): ?array {
+        $testout = $this->requirements[$sectionid]['testout'] ?? null;
+        $cm = $testout ? get_fast_modinfo($this->course, $this->userid)->get_cm($testout['cmid']) : null;
+        if (!$cm || !$cm->uservisible || !$cm->url) {
+            return null;
+        }
+        $key = $testout['item'] ? 'testout_offer' : 'testout_offer_pass';
+        return [
+            'text' => get_string($key, 'format_skilltree', (object) [
+                'activity' => $cm->get_formatted_name(['escape' => false]),
+                'min' => format_float($testout['min'], 2, true, true),
+            ]),
+            'url' => $cm->url->out(false),
+        ];
+    }
+
+    /**
      * Plain-language mastery criteria of a node.
      *
      * @param array $rule Rule from {@see progress::decode_rule()}.
@@ -289,7 +346,7 @@ class skillmap {
      * @return string
      */
     protected function criteria(array $rule, array $state): string {
-        if ($rule['type'] === 'grade') {
+        if ($rule['type'] === 'grade' && !$state['bycompletion']) {
             return get_string('criteria_grade', 'format_skilltree', $rule['min']);
         }
         if (!$state['total']) {
@@ -450,7 +507,10 @@ class skillmap {
                 'to' => $to['sectionid'],
                 'type' => (string) $edge->edgetype,
                 'sync' => (int) (bool) $edge->syncavailability,
-                'path' => self::edge_path($from['x'], $from['y'], $to['x'], $to['y']),
+                'path' => $this->skin === \format_skilltree::SKIN_METRO
+                    ? self::metro_path($from['x'], $from['y'], $to['x'], $to['y'])
+                    : self::edge_path($from['x'], $from['y'], $to['x'], $to['y']),
+                'tier' => $to['tier'],
                 'labelx' => self::edge_midpoint($from['x'], $from['y'], $to['x'], $to['y'])[0],
                 'labely' => self::edge_midpoint($from['x'], $from['y'], $to['x'], $to['y'])[1],
                 'typelabel' => get_string('edgeshort_' . $edge->edgetype, 'format_skilltree'),
@@ -509,6 +569,49 @@ class skillmap {
     }
 
     /**
+     * SVG path of an edge in the metro look: straight and 45 degree lines between the stations of two cards.
+     *
+     * @param int $ax Left of the source card.
+     * @param int $ay Top of the source card.
+     * @param int $bx Left of the target card.
+     * @param int $by Top of the target card.
+     * @return string
+     */
+    public static function metro_path(int $ax, int $ay, int $bx, int $by): string {
+        $dx = $bx - $ax;
+        $dy = $by - $ay;
+        if (!$dx && !$dy) {
+            return '';
+        }
+        $x = $ax + self::NODE_WIDTH / 2;
+        $y = $ay + self::STATION_TOP;
+        $diagonal = min(abs($dx), abs($dy));
+        $stepx = $dx <=> 0;
+        $stepy = $dy <=> 0;
+        // Straight for the first half of the longer side, then the diagonal, then straight again.
+        $alongx = abs($dx) > abs($dy) ? $stepx : 0;
+        $alongy = abs($dx) > abs($dy) ? 0 : $stepy;
+        $straight = intdiv(max(abs($dx), abs($dy)) - $diagonal, 2);
+        $points = [[$x, $y]];
+        $points[] = [$x + $alongx * $straight, $y + $alongy * $straight];
+        $points[] = [$points[1][0] + $stepx * $diagonal, $points[1][1] + $stepy * $diagonal];
+        // The line stops before the station, so that its arrow stays visible.
+        $isdiagonal = $straight === 0 && $diagonal > 0;
+        $gap = $isdiagonal ? self::STATION_GAP * M_SQRT1_2 : self::STATION_GAP;
+        $points[] = [
+            $x + $dx - ($isdiagonal ? $stepx : $alongx) * $gap,
+            $y + $dy - ($isdiagonal ? $stepy : $alongy) * $gap,
+        ];
+        if ($isdiagonal) {
+            unset($points[2]);
+        }
+        return 'M' . implode(' L', array_map(
+            fn(array $point): string => (int) round($point[0]) . ' ' . (int) round($point[1]),
+            $points
+        ));
+    }
+
+    /**
      * Middle of an edge, where the editor shows the link type.
      *
      * @param int $ax Left of the source card.
@@ -563,6 +666,24 @@ class skillmap {
     }
 
     /**
+     * Whether most skills have no link yet.
+     *
+     * A course that used another format often brings a few links along from its access restrictions; that is no map yet.
+     *
+     * @param array $nodes Exported nodes.
+     * @param array $edges Links.
+     * @return bool
+     */
+    protected function is_unbuilt(array $nodes, array $edges): bool {
+        $linked = [];
+        foreach ($edges as $edge) {
+            $linked[(int) $edge->fromsectionid] = true;
+            $linked[(int) $edge->tosectionid] = true;
+        }
+        return $nodes && count($linked) * 2 < count($nodes);
+    }
+
+    /**
      * Scaled node boxes for the mini-map.
      *
      * @param array $nodes Exported nodes.
@@ -596,14 +717,23 @@ class skillmap {
      * @return array
      */
     protected function summary(array $nodes): array {
-        $mastered = count(array_filter($nodes, fn(array $node): bool => $node['ismastered']));
-        $total = count($nodes);
+        $main = array_filter($nodes, fn(array $node): bool => !$node['issidequest']);
+        $sidequests = array_diff_key($nodes, $main);
+        $mastered = count(array_filter($main, fn(array $node): bool => $node['ismastered']));
+        $total = count($main);
+        $before = xp_import::points((int) $this->course->id, $this->userid)[$this->userid] ?? 0;
+        $bonus = array_sum(array_column($sidequests, 'xppoints'));
         return [
             'mastered' => $mastered,
             'total' => $total,
             'percent' => $total ? (int) floor(100 * $mastered / $total) : 0,
-            'xp' => array_sum(array_column($nodes, 'xp')),
-            'xptotal' => array_sum(array_column($nodes, 'xppoints')),
+            'xp' => array_sum(array_column($nodes, 'xp')) + $before,
+            'xpbefore' => $before,
+            'xptotal' => array_sum(array_column($nodes, 'xppoints')) + $before,
+            'hassidequests' => !empty($sidequests),
+            'sidequestsdone' => count(array_filter($sidequests, fn(array $node): bool => $node['ismastered'])),
+            'sidequeststotal' => count($sidequests),
+            'xpbonus' => $bonus,
             'tiers' => $this->tiers($nodes),
             'hastiers' => count(array_unique(array_column($nodes, 'tier'))) > 1,
         ];
@@ -618,7 +748,8 @@ class skillmap {
     protected function tiers(array $nodes): array {
         $result = [];
         foreach (manager::TIERS as $tier) {
-            $members = array_filter($nodes, fn(array $node): bool => $node['tier'] === $tier && !$node['hidden']);
+            $members = array_filter($nodes, fn(array $node): bool => $node['tier'] === $tier
+                && !$node['hidden'] && !$node['issidequest']);
             if (!$members) {
                 continue;
             }
@@ -646,6 +777,8 @@ class skillmap {
      * @return array|null
      */
     protected function next_node(array $nodes): ?array {
+        // A side-quest is suggested only when nothing of the main path is open.
+        uasort($nodes, fn(array $a, array $b): int => $a['issidequest'] <=> $b['issidequest']);
         foreach ([progress::STATE_IN_PROGRESS, progress::STATE_AVAILABLE] as $state) {
             foreach ($nodes as $node) {
                 if ($node['state'] === $state) {
@@ -657,24 +790,60 @@ class skillmap {
     }
 
     /**
-     * Linter issues with section names.
+     * Findings with their text and what helps.
      *
-     * @param int[] $ids Listed section ids.
-     * @param stdClass[] $edges Edges between listed nodes.
      * @param array $nodes Exported nodes keyed by section id.
      * @return array
      */
-    protected function export_issues(array $ids, array $edges, array $nodes): array {
+    protected function export_issues(array $nodes): array {
         $issues = [];
-        foreach (layout_engine::lint($ids, manager::links($edges)) as $issue) {
+        foreach (advisor::issues($this->course) as $issue) {
             $names = array_map(fn(int $id): string => $nodes[$id]['name'] ?? (string) $id, $issue['ids']);
+            $shown = implode(', ', array_slice($names, 0, self::NAMES_PER_ISSUE));
+            if (count($names) > self::NAMES_PER_ISSUE) {
+                $shown = get_string('namesandmore', 'format_skilltree', (object) [
+                    'names' => $shown,
+                    'more' => count($names) - self::NAMES_PER_ISSUE,
+                ]);
+            }
             $issues[] = [
                 'type' => $issue['type'],
                 'blocking' => $issue['blocking'],
-                'message' => get_string('lint_' . $issue['type'], 'format_skilltree', implode(', ', $names)),
+                'message' => get_string('lint_' . $issue['type'], 'format_skilltree', $shown),
+                'ids' => implode(' ', $issue['ids']),
+                'hasids' => !empty($issue['ids']),
+                'isautobuild' => $issue['action'] === 'autobuild',
+                'url' => $issue['url'],
+                'actionlabel' => $issue['url'] ? get_string('lintaction_' . $issue['action'], 'format_skilltree') : '',
             ];
         }
         return $issues;
+    }
+
+    /**
+     * Activities that can be chosen as test-out, per section.
+     *
+     * @return array<int, array[]>
+     */
+    protected function testout_choices(): array {
+        return mastery::testout_choices(
+            get_fast_modinfo($this->course, $this->userid),
+            mastery::grade_items((int) $this->course->id)
+        );
+    }
+
+    /**
+     * Whether learners have already completed something, so that new locks would come as a surprise.
+     *
+     * @return bool
+     */
+    protected function has_progress(): bool {
+        global $DB;
+        return $DB->record_exists_select(
+            'course_modules_completion',
+            'completionstate > 0 AND coursemoduleid IN (SELECT id FROM {course_modules} WHERE course = ?)',
+            [$this->course->id]
+        );
     }
 
     /**
@@ -684,6 +853,7 @@ class skillmap {
      * @return array
      */
     protected function editor_options(array $options): array {
+        $context = context_course::instance($this->course->id);
         $tiers = [];
         foreach (manager::TIERS as $tier) {
             $tiers[] = ['value' => $tier, 'label' => get_string('tier_' . $tier, 'format_skilltree')];
@@ -709,6 +879,13 @@ class skillmap {
             'modes' => $modes,
             'edgetypes' => $edgetypes,
             'syncdefault' => !empty($options['syncavailability']),
+            'testouts' => json_encode($this->testout_choices()),
+            'canoverride' => has_capability('moodle/course:overridecompletion', $context),
+            'canaddskill' => has_capability('moodle/course:update', $context),
+            'hasprogress' => $this->has_progress(),
+            'syllabus' => map_generator::is_available($context),
+            'userid' => $this->userid,
+            'maxtext' => map_generator::MAX_TEXT,
         ];
     }
 }

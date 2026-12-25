@@ -118,6 +118,7 @@ class templates {
                 'colorhex' => (string) ($node->colorhex ?? ''),
                 'xppoints' => (int) $node->xppoints,
                 'masteryrule' => $node->masteryrule ? json_decode($node->masteryrule, true) : null,
+                'issidequest' => (int) $node->issidequest,
             ];
         }
         $links = [];
@@ -289,6 +290,7 @@ class templates {
             'colorhex' => is_scalar($skill['colorhex'] ?? null) ? (string) $skill['colorhex'] : '',
             'xppoints' => $skill['xppoints'] ?? 0,
             'masteryrule' => $skill['masteryrule'] ?? null,
+            'issidequest' => $skill['issidequest'] ?? 0,
         ]);
         $name = is_scalar($skill['name'] ?? null) ? (string) $skill['name'] : '';
         return [
@@ -300,6 +302,7 @@ class templates {
             'colorhex' => (string) ($node->colorhex ?? ''),
             'xppoints' => (int) $node->xppoints,
             'masteryrule' => $node->masteryrule ? json_decode($node->masteryrule, true) : null,
+            'issidequest' => $node->issidequest,
         ];
     }
 
@@ -400,7 +403,7 @@ class templates {
                 $DB->set_field('course_sections', 'name', $name, ['id' => $section->id]);
             }
             $nodes[] = ['sectionid' => $sectionids[$i]] + array_intersect_key($skill, array_flip([
-                'posx', 'posy', 'nodetier', 'icon', 'colorhex', 'xppoints', 'masteryrule',
+                'posx', 'posy', 'nodetier', 'icon', 'colorhex', 'xppoints', 'masteryrule', 'issidequest',
             ]));
         }
         $edges = [];

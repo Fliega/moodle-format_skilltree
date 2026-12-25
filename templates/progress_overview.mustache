@@ -38,7 +38,7 @@
         "legend": [{"state": "mastered", "label": "Mastered"}, {"state": "in_progress", "label": "In progress"},
             {"state": "available", "label": "Available"}, {"state": "locked", "label": "Locked"}],
         "skills": [
-            {"sectionid": 11, "name": "Variables and types", "tierlabel": "Foundation", "hidden": false,
+            {"sectionid": 11, "name": "Variables and types", "tierlabel": "Foundation", "issidequest": false, "hidden": false,
              "segments": [
                 {"state": "mastered", "label": "Mastered", "count": 18, "percent": 75, "hascount": true},
                 {"state": "in_progress", "label": "In progress", "count": 4, "percent": 16.67, "hascount": true},
@@ -104,7 +104,8 @@
                 <div class="st-skillrow-head">
                     <span class="st-skillrow-name">{{name}}</span>
                     <span class="badge text-bg-secondary">{{tierlabel}}</span>
-                    {{#hidden}}<span class="badge text-bg-warning">{{#str}} hidden, core {{/str}}</span>{{/hidden}}
+                    {{#issidequest}}<span class="badge text-bg-secondary">{{#str}} sidequest, format_skilltree {{/str}}</span>{{/issidequest}}
+                    {{#hidden}}<span class="badge text-bg-warning">{{#str}} hiddenfromstudents, core {{/str}}</span>{{/hidden}}
                     {{#hasstuck}}<span class="badge text-bg-danger">{{#str}} progress_stuckhere, format_skilltree, {{stuck}} {{/str}}</span>{{/hasstuck}}
                 </div>
                 <div class="st-stack" role="img" aria-label="{{name}}: {{#segments}}{{label}} {{count}}. {{/segments}}">

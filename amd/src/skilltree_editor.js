@@ -28,6 +28,7 @@ import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getString} from 'core/str';
+import {render as renderTemplate} from 'core/templates';
 import {init as initViewer, edgeMidpoint, edgePath, edgePoints, reducedMotion} from 'format_skilltree/skilltree_viewer';
 
 /** @type {number} Grid size in pixels. */
@@ -35,6 +36,15 @@ const GRID = 20;
 
 /** @type {number} Margin kept around the outermost skills. */
 const MARGIN = 40;
+
+/** @type {number} Steps that can be undone. */
+const MAX_UNDO = 50;
+
+/** @type {number} Skill names listed in one finding, as in \format_skilltree\output\skillmap. */
+const NAMES_PER_ISSUE = 5;
+
+/** @type {string[]} Settings of a skill that Undo brings back. */
+const FIELDS = ['x', 'y', 'name', 'tier', 'icon', 'color', 'xp', 'rule', 'rulemin', 'sidequest', 'testout', 'testoutmin'];
 
 /** @type {Object<string, string>} Default icon of each tier, as in \format_skilltree\output\skillmap::TIER_ICONS. */
 const TIER_ICONS = {
@@ -85,6 +95,12 @@ class Editor {
         this.suppressClick = false;
         this.dirty = false;
         this.typeLabels = {};
+        this.linkMode = false;
+        this.rubber = null;
+        this.undoStack = [];
+        this.undoKey = '';
+        this.testouts = JSON.parse(this.root.dataset.testouts || '{}');
+        this.canOverride = !!(this.inspector && this.inspector.querySelector('[data-field="testout"]'));
     }
 
     /**
@@ -109,6 +125,9 @@ class Editor {
                 xp: parseInt(el.dataset.xp, 10) || 0,
                 rule: el.dataset.rule,
                 rulemin: parseInt(el.dataset.rulemin, 10) || 80,
+                sidequest: el.dataset.sidequest === '1',
+                testout: parseInt(el.dataset.testout, 10) || 0,
+                testoutmin: parseInt(el.dataset.testoutmin, 10) || 0,
             });
         });
         this.root.querySelectorAll('path.st-edge').forEach((path) => {
@@ -171,12 +190,212 @@ class Editor {
             this.suppressClick = false;
             return;
         }
+        this.viewer.highlight([]);
+        const id = node.dataset.sectionid;
         if (this.wiring) {
-            this.addLink(this.wiring, node.dataset.sectionid, 'and', this.syncDefault);
-            this.stopWiring();
+            this.finishLink(id);
+        } else if (this.linkMode) {
+            this.startWiring(id);
         } else {
-            this.select(node.dataset.sectionid);
+            this.select(id);
         }
+    }
+
+    /**
+     * Ends the link that is being drawn at a skill. In link mode the next link starts there, so a path takes one click per skill.
+     *
+     * @param {string} id Section id of the skill that was chosen.
+     */
+    finishLink(id) {
+        const from = this.wiring;
+        const known = this.edges.some((edge) => edge.from === from && edge.to === id);
+        // Along a path, an existing link is only passed; everywhere else it is worth a message.
+        const linked = from !== id && ((this.linkMode && known) || this.addLink(from, id, 'and', this.syncDefault));
+        if (linked || !this.linkMode || from === id) {
+            this.stopWiring();
+        }
+        if (linked && this.linkMode) {
+            this.startWiring(id);
+        }
+    }
+
+    /**
+     * Turns link mode on or off.
+     */
+    toggleLinkMode() {
+        this.stopWiring();
+        this.linkMode = !this.linkMode;
+        this.root.classList.toggle('st-linking', this.linkMode);
+        this.root.querySelectorAll('[data-action="st-linkmode"][aria-pressed]').forEach((button) => {
+            button.setAttribute('aria-pressed', this.linkMode ? 'true' : 'false');
+            button.classList.toggle('active', this.linkMode);
+        });
+        if (this.linkMode) {
+            if (this.selected) {
+                this.deselect();
+            }
+            this.hideStart();
+            this.guide('guide_linkfirst');
+        } else {
+            this.guide('');
+        }
+    }
+
+    /**
+     * Shows the next step above the map and announces it.
+     *
+     * @param {string} key Language string, empty to hide the line.
+     * @param {Object|string|number} [a] Placeholder of the string.
+     */
+    guide(key, a) {
+        const region = this.root.querySelector('[data-region="st-guide"]');
+        region.dataset.key = key;
+        if (!key) {
+            region.hidden = true;
+            return;
+        }
+        getString(key, 'format_skilltree', a).then((text) => {
+            if (region.dataset.key === key) {
+                region.textContent = text;
+                region.hidden = false;
+                this.viewer.announce(text);
+            }
+            return text;
+        }).catch(Notification.exception);
+    }
+
+    /**
+     * Removes the start panel once the teacher has chosen a way.
+     */
+    hideStart() {
+        const start = this.root.querySelector('[data-region="st-start"]');
+        if (start) {
+            start.hidden = true;
+        }
+    }
+
+    /**
+     * Opens one of the dialogs, whose code is loaded only when it is needed.
+     *
+     * @param {string} name Function of the assistant module.
+     */
+    assist(name) {
+        const pending = new Pending('format_skilltree/editor:assist');
+        import('format_skilltree/skilltree_assistant')
+            .then((assistant) => assistant[name](this))
+            .catch(Notification.exception)
+            .finally(() => pending.resolve());
+    }
+
+    /**
+     * State of the map that Undo can bring back.
+     *
+     * @returns {Object}
+     */
+    snapshot() {
+        return {
+            nodes: [...this.nodes.values()].map((node) => Object.fromEntries(['id', ...FIELDS].map((name) => [name, node[name]]))),
+            edges: this.edges.map(({from, to, type, sync}) => ({from, to, type, sync})),
+        };
+    }
+
+    /**
+     * Remembers the current state before a change.
+     *
+     * @param {string} [key] Changes with the same key in a row, such as typing a name, become one step.
+     */
+    remember(key = '') {
+        if (key && key === this.undoKey) {
+            return;
+        }
+        this.undoKey = key;
+        this.undoStack.push(this.snapshot());
+        if (this.undoStack.length > MAX_UNDO) {
+            this.undoStack.shift();
+        }
+        this.root.querySelector('[data-action="st-undo"]').disabled = false;
+    }
+
+    /**
+     * Takes back the last change.
+     */
+    undo() {
+        const state = this.undoStack.pop();
+        if (!state) {
+            return;
+        }
+        this.stopWiring();
+        this.undoKey = '';
+        state.nodes.forEach((saved) => this.applyNode(this.nodes.get(saved.id), saved));
+        this.replaceEdges(state.edges);
+        this.updateExtent();
+        this.markDirty();
+        this.refreshInspector();
+        const button = this.root.querySelector('[data-action="st-undo"]');
+        button.disabled = !this.undoStack.length;
+        if (button.disabled) {
+            this.root.querySelector('[data-action="st-save"]').focus();
+        }
+        getString('undone', 'format_skilltree').then((text) => this.viewer.announce(text)).catch(Notification.exception);
+    }
+
+    /**
+     * Sets several settings of a skill and shows them on its card.
+     *
+     * @param {Object} node The skill.
+     * @param {Object} values New values; missing ones stay.
+     */
+    applyNode(node, values) {
+        node.el.classList.remove(`st-tier-${node.tier}`);
+        FIELDS.forEach((name) => {
+            node[name] = values[name] ?? node[name];
+        });
+        node.el.classList.add(`st-tier-${node.tier}`);
+        node.el.classList.toggle('is-sidequest', node.sidequest);
+        node.el.dataset.name = node.name;
+        node.el.querySelector('[data-region="st-node-name"]').textContent = node.name;
+        this.updateIcon(node);
+        this.showColor(node);
+        this.moveNode(node, node.x, node.y);
+    }
+
+    /**
+     * Replaces all links.
+     *
+     * @param {Object[]} edges Links with from, to, type and sync.
+     */
+    replaceEdges(edges) {
+        this.edges.forEach((edge) => this.eraseEdge(edge));
+        this.edges = [];
+        edges.forEach((edge) => this.createEdge(edge.from, edge.to, edge.type, edge.sync));
+    }
+
+    /**
+     * Shows a proposed map in the editor. Nothing is saved, and one Undo brings the old map back.
+     *
+     * @param {Object[]} nodes Skills with id and new values.
+     * @param {Object[]} edges Links with from, to, type and sync.
+     */
+    async propose(nodes, edges) {
+        this.remember();
+        this.stopWiring();
+        this.hideStart();
+        this.replaceEdges([]);
+        nodes.forEach((values) => {
+            const node = this.nodes.get(values.id);
+            if (node) {
+                this.applyNode(node, {tier: values.tier, sidequest: values.sidequest});
+            }
+        });
+        await this.animate(nodes.filter((values) => this.nodes.has(values.id))
+            .map((values) => ({sectionid: values.id, posx: values.x, posy: values.y})));
+        this.replaceEdges(edges.filter((edge) => this.nodes.has(edge.from) && this.nodes.has(edge.to)));
+        this.releaseSideQuests();
+        this.updateExtent();
+        this.markDirty();
+        this.refreshInspector();
+        this.viewer.moved = false;
+        this.viewer.fit();
     }
 
     /**
@@ -188,11 +407,20 @@ class Editor {
     runAction(action, e) {
         const id = action.dataset.sectionid;
         const handlers = {
-            'st-port-out': () => (this.wiring === id ? this.stopWiring() : this.startWiring(id)),
+            'st-port-out': () => {
+                if (this.suppressClick) {
+                    this.suppressClick = false;
+                } else if (this.wiring && this.wiring !== id) {
+                    this.finishLink(id);
+                } else if (this.wiring) {
+                    this.stopWiring();
+                } else {
+                    this.startWiring(id);
+                }
+            },
             'st-port-in': () => {
                 if (this.wiring) {
-                    this.addLink(this.wiring, id, 'and', this.syncDefault);
-                    this.stopWiring();
+                    this.finishLink(id);
                 } else {
                     this.select(id);
                     this.inspector.querySelector('[data-region="st-add-from"]').focus();
@@ -203,6 +431,13 @@ class Editor {
             'st-inspector-close': () => this.deselect(),
             'st-add-link': () => this.addFromInspector(),
             'st-remove-link': () => this.removeLink(action.dataset.from, action.dataset.to),
+            'st-edge-select': () => this.select(action.dataset.to),
+            'st-linkmode': () => this.toggleLinkMode(),
+            'st-undo': () => this.undo(),
+            'st-autobuild': () => this.assist('autobuild'),
+            'st-syllabus': () => this.assist('syllabus'),
+            'st-add-skill': () => this.assist('addSkill'),
+            'st-show-skills': () => this.viewer.highlight(action.dataset.ids.split(' ')),
         };
         if (handlers[action.dataset.action]) {
             e.preventDefault();
@@ -217,9 +452,18 @@ class Editor {
      * @param {KeyboardEvent} e The event.
      */
     handleKey(e) {
-        if (e.key === 'Escape' && this.wiring) {
+        if (e.key === 'Escape' && (this.wiring || this.linkMode)) {
             e.preventDefault();
-            this.stopWiring();
+            if (this.wiring) {
+                this.stopWiring();
+            } else {
+                this.toggleLinkMode();
+            }
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !e.target.matches('input, textarea')) {
+            e.preventDefault();
+            this.undo();
             return;
         }
         const el = e.target.closest('[data-region="st-node"]');
@@ -230,6 +474,7 @@ class Editor {
         e.preventDefault();
         const node = this.nodes.get(el.dataset.sectionid);
         const step = GRID * (e.shiftKey ? 5 : 1);
+        this.remember(`move-${node.id}`);
         this.moveNode(node, node.x + moves[e.key][0] * step, node.y + moves[e.key][1] * step);
         this.updateExtent();
         this.markDirty();
@@ -243,8 +488,13 @@ class Editor {
      * @param {PointerEvent} e The event.
      */
     dragStart(e) {
+        const port = e.target.closest('[data-action="st-port-out"]');
+        if (port && e.button === 0 && !this.wiring) {
+            this.rubberStart(port, e);
+            return;
+        }
         const el = e.target.closest('[data-region="st-node"]');
-        if (!el || e.button !== 0 || this.wiring) {
+        if (!el || e.button !== 0 || this.wiring || this.linkMode) {
             return;
         }
         const node = this.nodes.get(el.dataset.sectionid);
@@ -253,11 +503,93 @@ class Editor {
     }
 
     /**
+     * Starts pulling a line from the dot of a skill.
+     *
+     * @param {HTMLElement} port The dot.
+     * @param {PointerEvent} e The event.
+     */
+    rubberStart(port, e) {
+        this.rubber = {from: port.dataset.sectionid, port, id: e.pointerId, px: e.clientX, py: e.clientY, path: null, target: null};
+        port.setPointerCapture(e.pointerId);
+    }
+
+    /**
+     * Draws the line to the pointer and marks the skill under it.
+     *
+     * @param {PointerEvent} e The event.
+     */
+    rubberMove(e) {
+        const rubber = this.rubber;
+        if (!rubber.path) {
+            if (Math.hypot(e.clientX - rubber.px, e.clientY - rubber.py) < 6) {
+                return;
+            }
+            this.startWiring(rubber.from);
+            rubber.path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            rubber.path.setAttribute('class', 'st-edge st-edge-rubber');
+            this.svg.appendChild(rubber.path);
+        }
+        const box = this.viewer.viewport.getBoundingClientRect();
+        const x = (e.clientX - box.left - this.viewer.x) / this.viewer.scale;
+        const y = (e.clientY - box.top - this.viewer.y) / this.viewer.scale;
+        const from = this.nodes.get(rubber.from);
+        rubber.path.setAttribute('d', `M${from.x + this.viewer.nodeWidth} ${from.y + this.viewer.nodeHeight / 2 + 8} L${x} ${y}`);
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const item = under ? under.closest('[data-region="st-node-item"]') : null;
+        const target = item && this.root.contains(item) && item.dataset.sectionid !== rubber.from ? item : null;
+        if (target !== rubber.target) {
+            if (rubber.target) {
+                rubber.target.classList.remove('is-target');
+            }
+            if (target) {
+                target.classList.add('is-target');
+            }
+            rubber.target = target;
+        }
+    }
+
+    /**
+     * Links to the skill where the line was dropped. Without any movement it was a click, which starts linking as usual.
+     *
+     * @param {PointerEvent} e The event.
+     */
+    rubberEnd(e) {
+        const {port, path, target} = this.rubber;
+        port.releasePointerCapture(e.pointerId);
+        this.rubber = null;
+        if (!path) {
+            return;
+        }
+        path.remove();
+        this.ignoreNextClick();
+        if (target && e.type === 'pointerup') {
+            target.classList.remove('is-target');
+            this.finishLink(target.dataset.sectionid);
+        } else {
+            this.stopWiring();
+        }
+    }
+
+    /**
+     * Drops the click that browsers send after a drag. Not all do, so the mark goes away by itself.
+     */
+    ignoreNextClick() {
+        this.suppressClick = true;
+        window.setTimeout(() => {
+            this.suppressClick = false;
+        }, 50);
+    }
+
+    /**
      * Moves the dragged skill on the grid.
      *
      * @param {PointerEvent} e The event.
      */
     dragMove(e) {
+        if (this.rubber && this.rubber.id === e.pointerId) {
+            this.rubberMove(e);
+            return;
+        }
         if (!this.drag || this.drag.id !== e.pointerId) {
             return;
         }
@@ -265,6 +597,9 @@ class Editor {
         const dy = (e.clientY - this.drag.py) / this.viewer.scale;
         if (!this.drag.moved && Math.hypot(dx, dy) < 4) {
             return;
+        }
+        if (!this.drag.moved) {
+            this.remember();
         }
         this.drag.moved = true;
         this.drag.node.item.classList.add('is-dragging');
@@ -277,6 +612,10 @@ class Editor {
      * @param {PointerEvent} e The event.
      */
     dragEnd(e) {
+        if (this.rubber && this.rubber.id === e.pointerId) {
+            this.rubberEnd(e);
+            return;
+        }
         if (!this.drag || this.drag.id !== e.pointerId) {
             return;
         }
@@ -285,7 +624,7 @@ class Editor {
         node.item.classList.remove('is-dragging');
         this.drag = null;
         if (moved) {
-            this.suppressClick = true;
+            this.ignoreNextClick();
             this.updateExtent();
             this.markDirty();
         }
@@ -332,6 +671,7 @@ class Editor {
         const points = edgePoints(from.x, from.y, to.x, to.y, this.viewer.nodeWidth, this.viewer.nodeHeight);
         edge.path.setAttribute('d', edgePath(points));
         edge.path.setAttribute('class', `st-edge st-edge-${edge.type}`);
+        edge.path.setAttribute('marker-end', `url(#${this.marker})`);
         edge.path.dataset.type = edge.type;
         edge.path.dataset.sync = edge.sync ? '1' : '0';
         if (edge.label) {
@@ -352,8 +692,9 @@ class Editor {
         this.wiring = id;
         this.root.classList.add('st-wiring');
         this.nodes.get(id).item.classList.add('is-wiring');
-        getString('wiringstart', 'format_skilltree', this.nodes.get(id).name)
-            .then((text) => this.viewer.announce(text)).catch(Notification.exception);
+        // Skills that already lead here cannot follow it as well, so they are faded before a wrong choice is made.
+        this.nodes.forEach((node) => node.item.classList.toggle('is-blocked', node.id !== id && this.reaches(node.id, id)));
+        this.guide(this.linkMode ? 'guide_linknext' : 'wiringstart', this.nodes.get(id).name);
     }
 
     /**
@@ -362,6 +703,10 @@ class Editor {
     stopWiring() {
         if (this.wiring && this.nodes.has(this.wiring)) {
             this.nodes.get(this.wiring).item.classList.remove('is-wiring');
+        }
+        this.nodes.forEach((node) => node.item.classList.remove('is-blocked'));
+        if (this.wiring) {
+            this.guide(this.linkMode ? 'guide_linkfirst' : '');
         }
         this.wiring = null;
         this.root.classList.remove('st-wiring');
@@ -421,31 +766,78 @@ class Editor {
             return false;
         }
         const incoming = this.edges.find((edge) => edge.to === to && edge.type !== 'recommended');
+        this.remember();
+        this.hideStart();
+        this.createEdge(from, to, type === 'recommended' || !incoming ? type : incoming.type, sync);
+        const isreleased = this.releaseSideQuests();
+        this.markDirty();
+        this.refreshInspector();
+        getString(isreleased ? 'linkadded_sidequest' : 'linkadded', 'format_skilltree', names)
+            .then((text) => this.viewer.announce(text)).catch(Notification.exception);
+        return true;
+    }
+
+    /**
+     * Draws a new link.
+     *
+     * @param {string} from Section id of the prerequisite.
+     * @param {string} to Section id of the skill it unlocks.
+     * @param {string} type and, or or recommended.
+     * @param {boolean} sync Whether the link is copied into access restrictions.
+     */
+    createEdge(from, to, type, sync) {
         const edge = {
             from,
             to,
-            type: type === 'recommended' || !incoming ? type : incoming.type,
+            type,
             sync,
             path: document.createElementNS('http://www.w3.org/2000/svg', 'path'),
             label: null,
         };
         edge.path.dataset.from = from;
         edge.path.dataset.to = to;
-        edge.path.setAttribute('marker-end', `url(#${this.marker})`);
         this.svg.appendChild(edge.path);
         if (this.labels) {
             edge.label = document.createElement('span');
             edge.label.dataset.from = from;
             edge.label.dataset.to = to;
+            edge.label.dataset.action = 'st-edge-select';
             this.labels.appendChild(edge.label);
         }
         this.edges.push(edge);
         this.drawEdge(edge);
-        this.markDirty();
-        this.refreshInspector();
-        getString('linkadded', 'format_skilltree', names)
-            .then((text) => this.viewer.announce(text)).catch(Notification.exception);
-        return true;
+    }
+
+    /**
+     * Removes the drawing of a link.
+     *
+     * @param {Object} edge The link.
+     */
+    eraseEdge(edge) {
+        edge.path.remove();
+        if (edge.label) {
+            edge.label.remove();
+        }
+    }
+
+    /**
+     * Links from an optional side-quest to the main path never lock, as \format_skilltree\manager enforces on saving.
+     *
+     * @returns {boolean} Whether a link was changed.
+     */
+    releaseSideQuests() {
+        let changed = false;
+        this.edges.forEach((edge) => {
+            const blocks = edge.type !== 'recommended'
+                && this.nodes.get(edge.from).sidequest && !this.nodes.get(edge.to).sidequest;
+            if (blocks) {
+                edge.type = 'recommended';
+                edge.sync = false;
+                this.drawEdge(edge);
+                changed = true;
+            }
+        });
+        return changed;
     }
 
     /**
@@ -459,11 +851,9 @@ class Editor {
         if (index < 0) {
             return;
         }
+        this.remember();
         const [edge] = this.edges.splice(index, 1);
-        edge.path.remove();
-        if (edge.label) {
-            edge.label.remove();
-        }
+        this.eraseEdge(edge);
         this.markDirty();
         this.refreshInspector();
         getString('linkremoved', 'format_skilltree', {from: this.nodes.get(from).name, to: this.nodes.get(to).name})
@@ -496,7 +886,10 @@ class Editor {
         this.inspector.hidden = false;
         this.root.classList.add('st-inspector-open');
         this.refreshInspector();
-        this.inspector.querySelector('[data-field="name"]').focus();
+        // The refresh leaves a name alone while somebody is typing in the field, so it is filled in before it gets the focus.
+        const name = this.inspector.querySelector('[data-field="name"]');
+        name.value = this.nodes.get(id).name;
+        name.focus();
     }
 
     /**
@@ -536,6 +929,10 @@ class Editor {
         field('rulemin').value = node.rulemin;
         field('icon').value = node.icon;
         this.inspector.querySelector('[data-region="st-rulemin"]').hidden = node.rule !== 'grade';
+        field('sidequest').checked = node.sidequest;
+        if (this.canOverride) {
+            await this.renderTestout(node);
+        }
         this.inspector.querySelectorAll('.st-swatch').forEach((swatch) => {
             swatch.setAttribute('aria-checked', swatch.dataset.color === node.color ? 'true' : 'false');
         });
@@ -543,7 +940,7 @@ class Editor {
         const incoming = this.edges.filter((edge) => edge.to === node.id);
         const required = incoming.filter((edge) => edge.type !== 'recommended');
         field('condition').value = required.some((edge) => edge.type === 'or') ? 'or' : 'and';
-        field('sync').checked = incoming.length ? incoming.some((edge) => edge.sync) : this.syncDefault;
+        field('sync').checked = required.length ? required.some((edge) => edge.sync) : this.syncDefault;
         await this.renderChips(incoming);
         this.renderChoices(incoming);
 
@@ -551,6 +948,43 @@ class Editor {
         this.inspector.querySelector('[data-region="st-unlocks"]').textContent = unlocks.length
             ? await getString('unlocksnext', 'format_skilltree', unlocks.join(', '))
             : await getString('nounlocks', 'format_skilltree');
+    }
+
+    /**
+     * Shows the test-out settings of the selected skill.
+     *
+     * @param {Object} node The skill.
+     */
+    async renderTestout(node) {
+        const choices = this.testouts[node.id] || [];
+        const field = (name) => this.inspector.querySelector(`[data-field="${name}"]`);
+        const chosen = choices.find((choice) => choice.cmid === node.testout);
+        const options = choices.map((choice) => new Option(choice.name, choice.cmid, false, choice.cmid === node.testout));
+        if (node.testout && !chosen) {
+            // The activity was moved or lost its grade and tracking. It stays listed, so that the teacher can see and change it.
+            options.unshift(new Option(await getString('testout_missing', 'format_skilltree'), node.testout, false, true));
+        }
+        field('testoutcmid').replaceChildren(...options);
+        field('testout').checked = node.testout > 0;
+        field('testout').disabled = !choices.length && !node.testout;
+        field('testoutmin').value = node.testoutmin || 80;
+        this.inspector.querySelector('[data-region="st-testout"]').hidden = !node.testout;
+        this.inspector.querySelector('[data-region="st-testoutmin"]').hidden = !chosen || !chosen.graded;
+        this.inspector.querySelector('[data-region="st-testout-hint"]').textContent =
+            await getString(options.length ? 'testout_hint' : 'testout_none', 'format_skilltree');
+    }
+
+    /**
+     * Chooses the test-out activity of a skill.
+     *
+     * @param {Object} node The skill.
+     * @param {number} cmid Course module id, 0 for none.
+     */
+    setTestout(node, cmid) {
+        const choice = (this.testouts[node.id] || []).find((item) => item.cmid === cmid);
+        node.testout = cmid;
+        node.testoutmin = choice && choice.graded ? node.testoutmin || 80 : 0;
+        this.renderTestout(node).catch(Notification.exception);
     }
 
     /**
@@ -620,6 +1054,7 @@ class Editor {
         const node = this.nodes.get(this.selected);
         const value = e.target.value;
         const incoming = this.edges.filter((edge) => edge.to === node.id);
+        this.remember(`${name}-${node.id}`);
         switch (name) {
             case 'name':
                 node.name = value.trim() || node.savedName;
@@ -647,22 +1082,53 @@ class Editor {
             case 'rulemin':
                 node.rulemin = Math.max(0, Math.min(100, parseInt(value, 10) || 0));
                 break;
+            default:
+                this.pathFieldChanged(node, name, e.target, incoming);
+        }
+        this.markDirty();
+    }
+
+    /**
+     * Applies an inspector field that decides how a skill is reached: side-quest, test-out and unlock condition.
+     *
+     * @param {Object} node The selected skill.
+     * @param {string} name Name of the field.
+     * @param {HTMLElement} target The form element.
+     * @param {Object[]} incoming Links into the skill.
+     */
+    pathFieldChanged(node, name, target, incoming) {
+        switch (name) {
+            case 'sidequest':
+                node.sidequest = target.checked;
+                node.el.classList.toggle('is-sidequest', node.sidequest);
+                if (this.releaseSideQuests()) {
+                    this.guide('sidequest_released', node.name);
+                }
+                break;
+            case 'testout':
+                this.setTestout(node, target.checked ? ((this.testouts[node.id] || [])[0] || {cmid: 0}).cmid : 0);
+                break;
+            case 'testoutcmid':
+                this.setTestout(node, parseInt(target.value, 10) || 0);
+                break;
+            case 'testoutmin':
+                node.testoutmin = Math.max(1, Math.min(100, parseInt(target.value, 10) || 1));
+                break;
             case 'condition':
                 incoming.filter((edge) => edge.type !== 'recommended').forEach((edge) => {
-                    edge.type = value === 'or' ? 'or' : 'and';
+                    edge.type = target.value === 'or' ? 'or' : 'and';
                     this.drawEdge(edge);
                 });
                 break;
             case 'sync':
-                incoming.forEach((edge) => {
-                    edge.sync = e.target.checked;
+                incoming.filter((edge) => edge.type !== 'recommended').forEach((edge) => {
+                    edge.sync = target.checked;
                     this.drawEdge(edge);
                 });
                 break;
             default:
-                return;
+                break;
         }
-        this.markDirty();
     }
 
     /**
@@ -685,17 +1151,27 @@ class Editor {
         if (!node) {
             return;
         }
+        this.remember();
         node.color = color;
-        node.el.classList.toggle('has-accent', color !== '');
-        if (color) {
-            node.el.style.setProperty('--st-accent', color);
-        } else {
-            node.el.style.removeProperty('--st-accent');
-        }
+        this.showColor(node);
         this.inspector.querySelectorAll('.st-swatch').forEach((swatch) => {
             swatch.setAttribute('aria-checked', swatch.dataset.color === color ? 'true' : 'false');
         });
         this.markDirty();
+    }
+
+    /**
+     * Shows the accent colour of a skill on its card.
+     *
+     * @param {Object} node The skill.
+     */
+    showColor(node) {
+        node.el.classList.toggle('has-accent', node.color !== '');
+        if (node.color) {
+            node.el.style.setProperty('--st-accent', node.color);
+        } else {
+            node.el.style.removeProperty('--st-accent');
+        }
     }
 
     /**
@@ -704,6 +1180,44 @@ class Editor {
     markDirty() {
         this.dirty = true;
         this.root.querySelector('[data-region="st-dirty"]').hidden = false;
+        this.settleIssues().catch(Notification.exception);
+    }
+
+    /**
+     * Takes skills out of the finding "not linked" as soon as they have a link; the server checks everything again on saving.
+     */
+    async settleIssues() {
+        const item = this.root.querySelector('[data-region="st-issue-list"] li[data-type="orphan"]');
+        if (!item) {
+            return;
+        }
+        item.dataset.allids = item.dataset.allids || item.querySelector('[data-ids]').dataset.ids;
+        const linked = new Set(this.edges.flatMap((edge) => [edge.from, edge.to]));
+        const ids = item.dataset.allids.split(' ').filter((id) => !linked.has(id));
+        item.hidden = !ids.length;
+        item.querySelector('[data-ids]').dataset.ids = ids.join(' ');
+        const region = this.root.querySelector('[data-region="st-issues"]');
+        const count = region.querySelectorAll('[data-region="st-issue-list"] li:not([hidden])').length;
+        region.querySelector('[data-region="st-issue-count"]').textContent = count;
+        region.hidden = !count;
+        if (ids.length) {
+            item.querySelector('span').textContent = await getString('lint_orphan', 'format_skilltree', await this.issueNames(ids));
+        }
+    }
+
+    /**
+     * Names of the skills of a finding, shortened when there are many.
+     *
+     * @param {Array} ids Section ids.
+     * @returns {Promise<string>}
+     */
+    async issueNames(ids) {
+        const names = ids.map((id) => (this.nodes.get(String(id)) || {name: String(id)}).name);
+        const shown = names.slice(0, NAMES_PER_ISSUE).join(', ');
+        if (names.length <= NAMES_PER_ISSUE) {
+            return shown;
+        }
+        return getString('namesandmore', 'format_skilltree', {names: shown, more: names.length - NAMES_PER_ISSUE});
     }
 
     /**
@@ -718,6 +1232,7 @@ class Editor {
                 args: {courseid: this.courseid, treemode: mode},
             }])[0]);
             const targets = result.positions.filter((p) => this.nodes.has(String(p.sectionid)));
+            this.remember();
             await this.animate(targets);
             this.updateExtent();
             this.markDirty();
@@ -771,6 +1286,8 @@ class Editor {
 
     /**
      * Saves positions, skill settings, links and changed names.
+     *
+     * @returns {Promise<boolean>} Whether the map was saved.
      */
     async save() {
         const pending = new Pending('format_skilltree/editor:save');
@@ -786,6 +1303,8 @@ class Editor {
                 colorhex: node.color,
                 xppoints: node.xp,
                 masteryrule: node.rule === 'grade' ? JSON.stringify({type: 'grade', min: node.rulemin}) : '',
+                issidequest: node.sidequest,
+                ...(this.canOverride ? {testoutcmid: node.testout, testoutmingrade: node.testoutmin} : {}),
             }));
             const edges = this.edges.map((edge) => ({
                 fromsectionid: parseInt(edge.from, 10),
@@ -809,8 +1328,13 @@ class Editor {
             const text = await getString('saved', 'format_skilltree');
             addToast(text);
             this.viewer.announce(text);
+            if (!this.linkMode) {
+                this.guide('');
+            }
+            return true;
         } catch (error) {
             Notification.exception(error);
+            return false;
         } finally {
             button.disabled = false;
             pending.resolve();
@@ -818,20 +1342,27 @@ class Editor {
     }
 
     /**
-     * Shows the non-blocking findings returned by the server.
+     * Shows the findings returned by the server.
      *
-     * @param {Object[]} issues Issues with type and section ids.
+     * @param {Object[]} issues Findings with type, section ids, action and url.
      */
     async showIssues(issues) {
         const region = this.root.querySelector('[data-region="st-issues"]');
-        const items = [];
-        for (const issue of issues) {
-            const names = issue.ids.map((id) => (this.nodes.get(String(id)) || {name: String(id)}).name).join(', ');
-            const item = document.createElement('li');
-            item.textContent = await getString(`lint_${issue.type}`, 'format_skilltree', names);
-            items.push(item);
-        }
-        region.querySelector('ul').replaceChildren(...items);
+        const items = await Promise.all(issues.map(async(issue) => {
+            return {
+                type: issue.type,
+                message: await getString(`lint_${issue.type}`, 'format_skilltree', await this.issueNames(issue.ids)),
+                blocking: issue.blocking,
+                ids: issue.ids.join(' '),
+                hasids: issue.ids.length > 0,
+                isautobuild: issue.action === 'autobuild',
+                url: issue.url,
+                actionlabel: issue.url ? await getString(`lintaction_${issue.action}`, 'format_skilltree') : '',
+            };
+        }));
+        region.querySelector('[data-region="st-issue-list"]').innerHTML =
+            items.length ? await renderTemplate('format_skilltree/issues', {issues: items}) : '';
+        region.querySelector('[data-region="st-issue-count"]').textContent = items.length;
         region.hidden = !items.length;
     }
 }

@@ -13,17 +13,81 @@ skill.
 - Select a skill to open its details: summary, prerequisites, activities with their completion, and the skills it
   unlocks.
 - **Structured list** shows the same skills as an outline. The choice is remembered.
+- Skills with a star and a dashed outline are side-quests. They give bonus XP and are never needed for the main path.
+- If the details of a skill say *Already know this topic?*, passing the activity named there masters the whole skill.
+
+## Turning an existing course into a map
+
+Switch the course to the format under *Course settings > Course format > Skill tree* and turn editing on. Sections,
+activities, grades and completion stay as they are. As long as most skills are not linked, a start panel offers these
+ways to begin:
+
+- **Build it for me** opens Auto-Build. It puts the sections into a path in their order, turns access restrictions between
+  sections into links, and makes sections named *optional*, *bonus*, *extra* or *enrichment* side-quests. Hidden sections
+  are left out, and so are sections without activities unless you include them.
+- **From a syllabus** opens the syllabus helper, see below. It is only shown when it is available on the site.
+- **Use a template** opens the template library.
+- **Link skills by hand** starts the link mode.
+
+Auto-Build asks how strict the path should be. *Recommend an order* locks nothing. *Lock each skill until the one before
+is mastered* also adds the links to the access restrictions. If learners have already completed activities, the first
+choice is preselected, because locking could take away a section they are working on.
+
+The proposal is shown in the editor. Change it, take it back with **Undo**, or select **Save map**.
 
 ## Map editor for teachers
 
 With editing turned on, the map can be arranged above the usual sections.
 
 - Drag skills, or focus a skill and use the arrow keys.
-- To link a prerequisite, select the filled dot on its right and then the skill it unlocks.
+- **Link skills** connects skills by selecting them one after the other, in the order learners should take them. Skills
+  that would create a loop are faded. Press Escape to stop.
+- A single link can also be drawn from the filled dot on the right of a skill, or added in the settings of a skill.
+- **Add skill** adds a skill with a section of its own at the end of the course and places it below the map.
 - Select a skill to set its name, XP, tier, mastery rule, unlock condition, enforcement, colour and icon.
-- **Auto-layout** proposes positions for the chosen layout.
+- **Auto-layout** proposes positions for the chosen layout. **Undo** takes back the last changes.
+- **Suggestions** list what could keep learners from progressing, for example a skill without completion tracking, with a
+  button that shows the skill or fixes the problem.
 
 Nothing changes for students until **Save map** is selected.
+
+### Side-quests
+
+Mark a skill as a side-quest in its settings. It keeps its own prerequisites, gives bonus XP and does not count for the
+overall mastery or for tiers. Links from a side-quest to the main path only recommend an order.
+
+### Testing out
+
+Turn on **Allow testing out** in the settings of a skill, choose one of its activities, usually a quiz, and set the grade
+that is needed. A learner who reaches it masters the skill: the other tracked activities of the skill are marked as
+complete and the next skills open. A lower grade changes nothing. The skill itself has to be open to the learner first.
+
+### Looks
+
+*Course settings > Course format > Map look* changes how learners see the map. **Cards** shows XP and progress on each
+skill. **Metro** draws lines in the colours of the tiers and suits specialisation tracks. **Night sky** uses a dark
+background. Links, locks and progress are the same in each look, and the editor always shows cards.
+
+### Syllabus helper
+
+The helper is shown when an administrator has enabled an AI provider for generating text. Paste a syllabus and choose
+whether to arrange the existing sections or to add new skills. The proposal appears as a list first. It can be wrong, so
+check names, tiers and prerequisites before you use it.
+
+The text and the section names go to the AI provider of the site. Leave out names and other personal data.
+
+## Importing points from the Level Up XP block
+
+A course that used the Level Up XP block (`block_xp`) can keep the points learners earned there. The suggestion *Import
+points* appears in the editor when the block is installed and learners of the course have points. You need the capability
+`block/xp:viewreport` as well.
+
+1. Select **Import points**. The page shows how many learners and points will be imported.
+2. Confirm. Learners see the points next to the XP of the skills, marked as earned before.
+3. To take the import back, open the page again and select **Remove the imported points**.
+
+The block and its points are only read. The import runs once and is not repeated when points change later. With separate
+groups, only learners of your own groups are included.
 
 ## Tier achievements and badges
 

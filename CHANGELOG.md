@@ -2,6 +2,31 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 2.1.0
+
+New for teachers
+
+* **Auto-Build** proposes a map from the order, names and access restrictions of the sections. The proposal is shown in the editor and saved only with **Save map**.
+* A start panel helps with courses that used another format before, and suggestions next to the map point out what could keep learners from progressing.
+* **Link skills** connects skills by selecting them one after the other. Skills that would create a loop are faded. New buttons **Add skill** and **Undo**.
+* **Side-quests**: optional skills with bonus XP that never lock the main path and do not count for tiers.
+* **Testing out**: learners master a skill by reaching a set grade in one activity of it.
+* **Map look** for learners: cards, metro or night sky.
+* Points of the Level Up XP block can be imported once, with a preview and a way back.
+* Optional syllabus helper that proposes a map through the AI providers of Moodle. It is hidden on sites without a provider.
+
+Changed
+
+* Skills mastered by a minimum grade are now locked by grade: every graded activity has to reach the grade, on the map and in the access restrictions. Before, the map used the average and the restrictions used completion.
+* Minimum grade restrictions of an existing course are read and drawn as links, as completion restrictions are.
+* The milestone path puts side branches into rows of their own. The overview map is hidden while the whole map is visible.
+
+Fixed
+
+* The learner progress page stopped with an error in courses with a hidden section.
+* The name field in the settings of a skill was empty when it opened.
+* The first row of skills could lie under the buttons above the map.
+
 ## 2.0.2
 
 * A course can be restored with the command line tools of Moodle while this format is installed. Restoring stopped with "Class format_skilltree not found" before, whatever the format of the course.

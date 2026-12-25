@@ -26,6 +26,7 @@
 namespace format_skilltree\external;
 
 use core_external\external_api;
+use format_skilltree\manager;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -43,6 +44,9 @@ require_once($CFG->dirroot . '/webservice/tests/helpers.php');
  * @covers     \format_skilltree\external\get_graph
  * @covers     \format_skilltree\external\save_graph
  * @covers     \format_skilltree\external\auto_layout
+ * @covers     \format_skilltree\external\autobuild_graph
+ * @covers     \format_skilltree\external\ai_generate_graph
+ * @covers     \format_skilltree\external\create_skills
  */
 final class external_test extends \externallib_advanced_testcase {
     /** @var \stdClass Course. */
@@ -61,7 +65,7 @@ final class external_test extends \externallib_advanced_testcase {
      * Creates a course with three sections, a hidden fourth section, tracked pages and two users.
      */
     protected function setUp(): void {
-        global $CFG;
+        global $CFG, $DB;
         parent::setUp();
         $this->resetAfterTest();
         $CFG->enableavailability = true;
@@ -75,7 +79,8 @@ final class external_test extends \externallib_advanced_testcase {
                 'completion' => COMPLETION_TRACKING_MANUAL,
             ]);
         }
-        set_section_visible($this->course->id, 4, 0);
+        $DB->set_field('course_sections', 'visible', 0, ['course' => $this->course->id, 'section' => 4]);
+        rebuild_course_cache((int) $this->course->id, true);
         $this->sections = [];
         foreach (get_fast_modinfo($this->course->id)->get_section_info_all() as $section) {
             $this->sections[$section->section] = (int) $section->id;
@@ -94,6 +99,88 @@ final class external_test extends \externallib_advanced_testcase {
     private function save(array $nodes, array $edges): array {
         $result = save_graph::execute((int) $this->course->id, $nodes, $edges);
         return external_api::clean_returnvalue(save_graph::execute_returns(), $result);
+    }
+
+    /**
+     * The proposal passes the service layer, and learners cannot ask for it.
+     */
+    public function test_autobuild(): void {
+        $this->setUser($this->teacher);
+        $result = autobuild_graph::execute((int) $this->course->id, false, true);
+        $result = external_api::clean_returnvalue(autobuild_graph::execute_returns(), $result);
+        $this->assertSame(2, $result['used']);
+        $this->assertCount(1, $result['edges']);
+        $this->setUser($this->student);
+        $this->expectException(\required_capability_exception::class);
+        autobuild_graph::execute((int) $this->course->id);
+    }
+
+    /**
+     * New skills become sections with escaped text, tiers and links; loops and empty lists are refused.
+     */
+    public function test_create_skills(): void {
+        $this->setUser($this->teacher);
+        $skills = [
+            [
+                'name' => 'A & B',
+                'summary' => 'n<30 <b>',
+                'nodetier' => 'foundation',
+                'issidequest' => false,
+                'posx' => 40,
+                'posy' => 40,
+            ],
+            ['name' => 'Loops', 'summary' => '', 'nodetier' => 'core', 'issidequest' => false, 'posx' => 40, 'posy' => 200],
+        ];
+        $links = [['from' => 0, 'to' => 1, 'edgetype' => 'and']];
+        $result = create_skills::execute((int) $this->course->id, $skills, $links);
+        $ids = external_api::clean_returnvalue(create_skills::execute_returns(), $result)['sectionids'];
+        $this->assertCount(2, $ids);
+        $section = get_fast_modinfo($this->course->id)->get_section_info_by_id($ids[0]);
+        $this->assertSame('A & B', $section->name);
+        $this->assertSame('<p>n&lt;30 &lt;b&gt;</p>', $section->summary);
+        $graph = manager::get_graph((int) $this->course->id);
+        $this->assertSame('foundation', $graph['nodes'][$ids[0]]->nodetier);
+        $this->assertContains([$ids[0], $ids[1]], manager::links($graph['edges']));
+
+        $count = count($graph['nodes']);
+        foreach ([[$skills, [...$links, ['from' => 1, 'to' => 0, 'edgetype' => 'and']]], [[], []]] as [$badskills, $badlinks]) {
+            try {
+                create_skills::execute((int) $this->course->id, $badskills, $badlinks);
+                $this->fail('Refusal expected.');
+            } catch (\moodle_exception $e) {
+                $this->assertCount($count, manager::get_graph((int) $this->course->id)['nodes']);
+            }
+        }
+        $this->setUser($this->student);
+        $this->expectException(\required_capability_exception::class);
+        create_skills::execute((int) $this->course->id, $skills);
+    }
+
+    /**
+     * Without an AI provider the syllabus service refuses, also for teachers.
+     */
+    public function test_syllabus_without_provider(): void {
+        $this->setUser($this->teacher);
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('aiunavailable', 'format_skilltree'));
+        ai_generate_graph::execute((int) $this->course->id, 'Week 1: loops', 'new_sections');
+    }
+
+    /**
+     * Setting a test-out takes the right to override completion; saving an unchanged one does not.
+     */
+    public function test_testout_needs_override_capability(): void {
+        global $DB;
+        $cmid = (int) array_values(get_fast_modinfo($this->course->id)->get_instances_of('page'))[0]->id;
+        $node = ['sectionid' => $this->sections[1], 'posx' => 0, 'posy' => 0, 'testoutcmid' => $cmid, 'testoutmingrade' => 0];
+        $this->setUser($this->teacher);
+        $this->save([$node], []);
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'editingteacher']);
+        $context = \context_course::instance($this->course->id);
+        assign_capability('moodle/course:overridecompletion', CAP_PROHIBIT, $roleid, $context, true);
+        $this->save([$node], []);
+        $this->expectException(\required_capability_exception::class);
+        $this->save([['testoutcmid' => 0] + $node], []);
     }
 
     /**

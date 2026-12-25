@@ -25,6 +25,7 @@
 
 namespace format_skilltree\task;
 
+use format_skilltree\manager;
 use format_skilltree\progress_store;
 
 /**
@@ -39,7 +40,9 @@ use format_skilltree\progress_store;
  */
 class refresh_progress extends \core\task\adhoc_task {
     /**
-     * Measures every learner of the course, or clears the rows when the course left the format.
+     * Brings the restrictions in line with the map and measures every learner of the course.
+     *
+     * Clears the rows when the course left the format.
      */
     public function execute() {
         global $DB;
@@ -49,6 +52,7 @@ class refresh_progress extends \core\task\adhoc_task {
             progress_store::delete_course($courseid);
             return;
         }
+        manager::resync($courseid);
         $count = progress_store::refresh_course($course);
         mtrace("Refreshed the skill progress of {$count} learners in course {$courseid}.");
     }

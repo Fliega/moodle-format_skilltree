@@ -57,7 +57,7 @@ class provider implements
     public const PREFERENCE_VIEW = 'format_skilltree_view';
 
     /** @var string[] Tables with personal data, each with courseid and userid fields. */
-    protected const TABLES = ['format_skilltree_awards', 'format_skilltree_progress'];
+    protected const TABLES = ['format_skilltree_awards', 'format_skilltree_progress', 'format_skilltree_xpimport'];
 
     /**
      * Describes the stored personal data.
@@ -88,6 +88,13 @@ class provider implements
             'name' => 'privacy:metadata:templates:name',
             'timecreated' => 'privacy:metadata:templates:timecreated',
         ], 'privacy:metadata:templates');
+        $collection->add_database_table('format_skilltree_xpimport', [
+            'courseid' => 'privacy:metadata:xpimport:courseid',
+            'userid' => 'privacy:metadata:xpimport:userid',
+            'xp' => 'privacy:metadata:xpimport:xp',
+            'timecreated' => 'privacy:metadata:xpimport:timecreated',
+        ], 'privacy:metadata:xpimport');
+        $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
         return $collection;
     }
 
@@ -161,6 +168,7 @@ class provider implements
             if ($context instanceof context_course) {
                 self::export_awards($context, $userid);
                 self::export_progress($context, $userid);
+                self::export_points($context, $userid);
             } else if ($context instanceof context_system) {
                 self::export_templates($context, $userid);
             }
@@ -222,6 +230,23 @@ class provider implements
             [get_string('pluginname', 'format_skilltree'), get_string('privacy:path:progress', 'format_skilltree')],
             (object) ['skills' => $skills]
         );
+    }
+
+    /**
+     * Exports the points the user earned before the course became a skill tree.
+     *
+     * @param context_course $context Course context.
+     * @param int $userid User id.
+     */
+    protected static function export_points(context_course $context, int $userid): void {
+        global $DB;
+        $record = $DB->get_record('format_skilltree_xpimport', ['courseid' => $context->instanceid, 'userid' => $userid]);
+        if ($record) {
+            writer::with_context($context)->export_data(
+                [get_string('pluginname', 'format_skilltree'), get_string('privacy:path:xpimport', 'format_skilltree')],
+                (object) ['xp' => (int) $record->xp, 'timecreated' => transform::datetime($record->timecreated)]
+            );
+        }
     }
 
     /**

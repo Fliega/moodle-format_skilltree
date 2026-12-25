@@ -55,18 +55,22 @@ class awards {
     /**
      * Skill tiers of the course, with the section ids that count for each.
      *
-     * The pinned hub, delegated sections and hidden sections do not count.
+     * The pinned hub, delegated sections, hidden sections and side-quests do not count.
      *
      * @param stdClass $course Course record.
      * @param array $graph Graph from manager::get_graph().
+     * @param bool $sidequests Whether to list side-quests as well.
      * @return array<string, int[]> Section ids per tier, only tiers that have skills.
      */
-    public static function tier_sections(stdClass $course, array $graph): array {
+    public static function tier_sections(stdClass $course, array $graph, bool $sidequests = false): array {
         $options = course_get_format($course)->get_format_options();
         $tiers = [];
         foreach (get_fast_modinfo($course)->get_section_info_all() as $section) {
             $sectionid = (int) $section->id;
             if (!isset($graph['nodes'][$sectionid]) || !$section->visible) {
+                continue;
+            }
+            if (!$sidequests && !empty($graph['nodes'][$sectionid]->issidequest)) {
                 continue;
             }
             $ishub = !empty($options['pinhub']) && (int) $section->section === 0;

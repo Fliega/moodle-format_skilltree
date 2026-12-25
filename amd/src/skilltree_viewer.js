@@ -26,6 +26,9 @@ import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 
+/** @type {number} Height of the row of buttons on the map in pixels. */
+const TOOLS_HEIGHT = 48;
+
 /** @type {number} Smallest zoom factor. */
 const MIN_ZOOM = 0.3;
 
@@ -331,6 +334,25 @@ class Viewer {
     }
 
     /**
+     * Shows where skills are: they keep their colours while the others fade, until the next click.
+     *
+     * @param {string[]} ids Section ids.
+     */
+    highlight(ids) {
+        const found = this.nodes().filter((node) => {
+            const match = ids.includes(node.dataset.sectionid);
+            node.classList.toggle('is-match', match);
+            return match;
+        });
+        this.root.classList.toggle('st-searching', found.length > 0);
+        if (found.length) {
+            const [nx, ny] = this.position(found[0]);
+            this.centerOn(nx + this.nodeWidth / 2, ny + this.nodeHeight / 2);
+            this.viewport.scrollIntoView({block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth'});
+        }
+    }
+
+    /**
      * Switches between the map and the list, optionally saving the choice.
      *
      * @param {string} view Either map or list.
@@ -386,10 +408,11 @@ class Viewer {
             return;
         }
         const vw = this.viewport.clientWidth;
-        const vh = this.viewport.clientHeight;
+        // The buttons at the top would cover the first skills.
+        const vh = this.viewport.clientHeight - TOOLS_HEIGHT;
         this.scale = Math.max(MIN_ZOOM, Math.min(1, vw / this.width, vh / this.height));
         this.x = (vw - this.width * this.scale) / 2;
-        this.y = Math.max(0, (vh - this.height * this.scale) / 2);
+        this.y = TOOLS_HEIGHT + Math.max(0, (vh - this.height * this.scale) / 2);
         this.apply();
     }
 
@@ -611,6 +634,11 @@ class Viewer {
         if (!view || !this.viewport) {
             return;
         }
+        // While the whole map is in view, the small one would only cover skills.
+        const fits = this.x >= 0 && this.y >= 0
+            && this.x + this.width * this.scale <= this.viewport.clientWidth + 1
+            && this.y + this.height * this.scale <= this.viewport.clientHeight + 1;
+        this.root.querySelector('[data-region="st-minimap"]').hidden = fits;
         const svg = view.ownerSVGElement;
         const ratio = parseFloat(svg.getAttribute('width')) / this.width;
         const vx = -this.x / this.scale;

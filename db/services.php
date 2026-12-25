@@ -47,4 +47,25 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'format/skilltree:managegraph',
     ],
+    'format_skilltree_autobuild_graph' => [
+        'classname' => \format_skilltree\external\autobuild_graph::class,
+        'description' => 'Proposes tiers, links and positions from the sections and restrictions of a course.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'format/skilltree:managegraph',
+    ],
+    'format_skilltree_ai_generate_graph' => [
+        'classname' => \format_skilltree\external\ai_generate_graph::class,
+        'description' => 'Proposes a skill map from a syllabus through the AI providers of the site.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'format/skilltree:managegraph',
+    ],
+    'format_skilltree_create_skills' => [
+        'classname' => \format_skilltree\external\create_skills::class,
+        'description' => 'Adds new skills, each with its own section, at the end of a course.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'format/skilltree:managegraph, moodle/course:update',
+    ],
 ];

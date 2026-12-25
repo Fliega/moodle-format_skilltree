@@ -27,6 +27,7 @@
 use format_skilltree\graph\availability_sync;
 use format_skilltree\graph\layout_engine;
 use format_skilltree\manager;
+use format_skilltree\xp_import;
 
 /**
  * Restores the nodes and links written by backup_format_skilltree_plugin.
@@ -46,6 +47,9 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
     /** @var string Backup ids item name for parked links. */
     public const EDGE_ITEM = 'format_skilltree_edge';
 
+    /** @var string Backup ids item name for parked test-out activities. */
+    public const TESTOUT_ITEM = 'format_skilltree_testout';
+
     /**
      * Course level paths.
      *
@@ -54,6 +58,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
     protected function define_course_plugin_structure() {
         return [
             new restore_path_element($this->get_namefor('edge'), $this->get_pathfor('/skilltree_edges/skilltree_edge')),
+            new restore_path_element($this->get_namefor('point'), $this->get_pathfor('/skilltree_points/skilltree_point')),
         ];
     }
 
@@ -87,6 +92,9 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             'colorhex' => preg_match('/^#[0-9a-f]{6}$/', (string) $data->colorhex) ? $data->colorhex : null,
             'xppoints' => (int) $data->xppoints,
             'masteryrule' => manager::clean_rule($data->masteryrule),
+            'issidequest' => empty($data->issidequest) ? 0 : 1,
+            'testoutcmid' => null,
+            'testoutmingrade' => null,
             'timecreated' => (int) $data->timecreated,
             'timemodified' => (int) $data->timemodified,
         ];
@@ -96,6 +104,30 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             $DB->update_record('format_skilltree_nodes', $record);
         } else {
             $DB->insert_record('format_skilltree_nodes', $record);
+        }
+        if (!empty($data->testoutcmid)) {
+            // Activities are restored after their section.
+            restore_dbops::set_backup_ids_record($this->get_restoreid(), self::TESTOUT_ITEM, $sectionid, 0, null, (object) [
+                'cmid' => (int) $data->testoutcmid,
+                'min' => $data->testoutmingrade ?? null,
+            ]);
+        }
+    }
+
+    /**
+     * Restores the points a learner earned before the course became a skill tree.
+     *
+     * @param array|stdClass $data Backup data.
+     */
+    public function process_format_skilltree_point($data) {
+        global $DB;
+        $data = (object) $data;
+        $record = ['courseid' => (int) $this->task->get_courseid(), 'userid' => (int) $this->get_mappingid('user', $data->userid)];
+        if ($record['userid'] && !$DB->record_exists(xp_import::TABLE, $record)) {
+            $DB->insert_record(xp_import::TABLE, (object) ($record + [
+                'xp' => max(0, min(xp_import::MAX_XP, (int) $data->xp)),
+                'timecreated' => (int) $data->timecreated,
+            ]));
         }
     }
 
@@ -120,6 +152,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             return;
         }
         $this->restore_edges($courseid);
+        $this->restore_testouts($courseid);
         $this->remap_sync_blocks($courseid);
         $this->clear_foreign_badges($courseid);
         manager::purge_cache($courseid);
@@ -193,6 +226,32 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
     }
 
     /**
+     * Links the parked test-out activities, leaving out those that were not restored into the section.
+     *
+     * @param int $courseid Restored course id.
+     */
+    protected function restore_testouts(int $courseid): void {
+        global $DB;
+        $sectionids = $DB->get_fieldset_select(
+            'backup_ids_temp',
+            'itemid',
+            'backupid = ? AND itemname = ?',
+            [$this->get_restoreid(), self::TESTOUT_ITEM]
+        );
+        foreach ($sectionids as $sectionid) {
+            $data = (object) restore_dbops::get_backup_ids_record($this->get_restoreid(), self::TESTOUT_ITEM, $sectionid)->info;
+            $cmid = (int) $this->get_mappingid('course_module', $data->cmid);
+            $where = ['courseid' => $courseid, 'sectionid' => $sectionid];
+            if (!$cmid || !$DB->record_exists('course_modules', ['id' => $cmid, 'section' => $sectionid])) {
+                continue;
+            }
+            $min = max(0, min(100, (float) $data->min));
+            $DB->set_field('format_skilltree_nodes', 'testoutcmid', $cmid, $where);
+            $DB->set_field('format_skilltree_nodes', 'testoutmingrade', $min ?: null, $where);
+        }
+    }
+
+    /**
      * Points the activity ids in the stored restriction blocks at the restored activities.
      *
      * @param int $courseid Restored course id.
@@ -220,7 +279,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
     }
 
     /**
-     * Remaps completion conditions in a tree, the same way core remaps section restrictions.
+     * Remaps completion and grade conditions in a tree, the same way core remaps section restrictions.
      *
      * @param stdClass $node Tree or condition.
      * @return stdClass
@@ -235,6 +294,10 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             if ($newcm) {
                 $node->cm = (int) $newcm;
             }
+        }
+        if (($node->type ?? '') === 'grade' && !empty($node->id)) {
+            // Core writes 0 for a grade item that was not restored.
+            $node->id = (int) $this->get_mappingid('grade_item', $node->id);
         }
         return $node;
     }

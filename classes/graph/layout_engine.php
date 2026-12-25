@@ -228,7 +228,7 @@ class layout_engine {
         }
         switch ($mode) {
             case 'pathway':
-                $points = self::path_points(self::topological_order($ids, $links));
+                $points = self::path_points(self::topological_order($ids, $links), $links);
                 break;
             case 'radial':
                 $points = self::radial_points(self::layers($ids, $links));
@@ -283,22 +283,65 @@ class layout_engine {
     }
 
     /**
-     * Places nodes on a winding path that turns after every PATH_ROW_LENGTH nodes.
+     * Places nodes on a path that turns at the end of each row, with side branches in a row of their own underneath.
      *
-     * @param int[] $order Nodes in path order.
+     * @param int[] $order Node ids in path order.
+     * @param array $links List of [fromid, toid] pairs.
      * @return array<int, float[]>
      */
-    protected static function path_points(array $order): array {
+    protected static function path_points(array $order, array $links): array {
+        $branches = self::branches($order, $links);
+        $rows = array_chunk(array_values(array_diff($order, array_keys($branches))), self::PATH_ROW_LENGTH);
         $points = [];
-        foreach ($order as $i => $id) {
-            $row = intdiv($i, self::PATH_ROW_LENGTH);
-            $column = $i % self::PATH_ROW_LENGTH;
-            if ($row % 2 === 1) {
-                $column = self::PATH_ROW_LENGTH - 1 - $column;
+        $y = 0;
+        foreach ($rows as $number => $row) {
+            $columns = [];
+            foreach ($row as $position => $id) {
+                $columns[$id] = $number % 2 ? self::PATH_ROW_LENGTH - 1 - $position : $position;
+                $points[$id] = [$columns[$id] * self::SPACING_X, $y];
             }
-            $points[$id] = [$column * self::SPACING_X, $row * self::SPACING_Y];
+            // The path goes down at the end of the row, so that place stays free.
+            $free = range(0, self::PATH_ROW_LENGTH - 1);
+            if (isset($rows[$number + 1])) {
+                unset($free[end($columns)]);
+            }
+            $side = array_chunk(array_keys(array_intersect($branches, $row)), count($free));
+            foreach ($side as $line => $ids) {
+                $places = $free;
+                foreach ($ids as $id) {
+                    $wanted = $columns[$branches[$id]];
+                    usort($places, fn(int $a, int $b): int => [abs($a - $wanted), $a] <=> [abs($b - $wanted), $b]);
+                    $points[$id] = [array_shift($places) * self::SPACING_X, $y + ($line + 1) * self::SPACING_Y];
+                }
+            }
+            $y += self::SPACING_Y * (count($side) + 1);
         }
         return $points;
+    }
+
+    /**
+     * Nodes that lead nowhere while the path goes on from the node before them, such as side-quests.
+     *
+     * @param int[] $order Node ids in path order.
+     * @param array $links List of [fromid, toid] pairs.
+     * @return array<int, int> The node each one branches off, by node id.
+     */
+    protected static function branches(array $order, array $links): array {
+        $adjacent = self::adjacency($order, $links);
+        $last = end($order);
+        $goeson = fn(int $id): bool => $id === $last || !empty($adjacent[$id]);
+        $branches = [];
+        foreach ($order as $parent) {
+            if (!array_filter($adjacent[$parent], $goeson)) {
+                continue;
+            }
+            foreach ($adjacent[$parent] as $child) {
+                if (!$goeson($child)) {
+                    $branches[$child] = $parent;
+                }
+            }
+        }
+        return $branches;
     }
 
     /**

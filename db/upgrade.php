@@ -113,5 +113,37 @@ function xmldb_format_skilltree_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121903, 'format', 'skilltree');
     }
 
+    if ($oldversion < 2026122600) {
+        $table = new xmldb_table('format_skilltree_nodes');
+        $fields = [
+            new xmldb_field('issidequest', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'masteryrule'),
+            new xmldb_field('testoutcmid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'issidequest'),
+            new xmldb_field('testoutmingrade', XMLDB_TYPE_NUMBER, '10, 5', null, null, null, null, 'testoutcmid'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        $table = new xmldb_table('format_skilltree_xpimport');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('xp', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+        $table->add_index('courseuser', XMLDB_INDEX_UNIQUE, ['courseid', 'userid']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        // Skills mastered by grade are now locked by grade as well; the background task rewrites their restrictions.
+        foreach ($DB->get_fieldset_select('course', 'id', 'format = ?', ['skilltree']) as $courseid) {
+            \format_skilltree\manager::purge_cache((int) $courseid);
+            \format_skilltree\progress_store::queue_course_refresh((int) $courseid);
+        }
+        upgrade_plugin_savepoint(true, 2026122600, 'format', 'skilltree');
+    }
+
     return true;
 }

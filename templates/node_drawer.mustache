@@ -27,7 +27,8 @@
         "tierlabel": "Core", "state": "in_progress", "statelabel": "In progress", "stateicon": "fa-spinner",
         "islocked": false, "ismastered": false, "isavailable": false, "isinprogress": true, "hasxp": true,
         "xppoints": 50, "hidden": false, "hastotal": true, "done": 3, "total": 4, "percent": 75,
-        "criteria": "Complete all 4 tracked activities.",
+        "criteria": "Complete all 4 tracked activities.", "issidequest": false, "testedout": false,
+        "testout": {"text": "Already know this topic? Reach 80% in Loop logic check to master this skill right away.", "url": "https://example.com/mod/quiz/view.php?id=32"},
         "hasprerequisites": true,
         "prerequisites": [{"sectionid": 11, "name": "Variables and types", "met": true, "optional": false}],
         "hasmissing": false, "missing": [],
@@ -59,9 +60,17 @@
         <span class="st-pill st-pill-state"><i class="icon fa {{stateicon}} m-0" aria-hidden="true"></i>
             {{statelabel}}{{#hastotal}}{{^islocked}} &middot; {{#str}} percentcomplete, format_skilltree, {{percent}} {{/str}}{{/islocked}}{{/hastotal}}</span>
         <span class="st-pill">{{tierlabel}}</span>
+        {{#issidequest}}<span class="st-pill"><i class="icon fa fa-star m-0 st-star" aria-hidden="true"></i> {{#str}} sidequest, format_skilltree {{/str}}</span>{{/issidequest}}
+        {{#testedout}}<span class="st-pill st-pill-done">{{#str}} testedout, format_skilltree {{/str}}</span>{{/testedout}}
         {{#hasxp}}<span class="st-pill st-pill-xp">{{#str}} xpplus, format_skilltree, {{xppoints}} {{/str}}</span>{{/hasxp}}
         {{#hidden}}<span class="st-pill st-pill-hidden">{{#str}} hiddenfromstudents {{/str}}</span>{{/hidden}}
     </div>
+    {{#testout}}
+    <p class="st-testout mb-2">
+        <i class="icon fa fa-forward m-0" aria-hidden="true"></i>
+        <a href="{{url}}">{{text}}</a>
+    </p>
+    {{/testout}}
     {{#summary}}<div class="st-skill-summary mb-2">{{{.}}}</div>{{/summary}}
     {{#hasprerequisites}}
     <p class="st-skill-requires mb-2">
