@@ -144,4 +144,20 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertNull(get_fast_modinfo($newcourseid)->get_section_info(2)->availability);
         $this->assertSame(4, $DB->count_records('format_skilltree_nodes', ['courseid' => $course->id]));
     }
+
+    /**
+     * A course in another format is restored without skill map data.
+     */
+    public function test_restore_of_another_format(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['format' => 'topics', 'numsections' => 3]);
+
+        $newcourseid = $this->backup_and_restore(get_course($course->id));
+
+        $this->assertSame('topics', get_course($newcourseid)->format);
+        $this->assertCount(4, get_fast_modinfo($newcourseid)->get_section_info_all());
+        $this->assertFalse($DB->record_exists('format_skilltree_nodes', ['courseid' => $newcourseid]));
+    }
 }

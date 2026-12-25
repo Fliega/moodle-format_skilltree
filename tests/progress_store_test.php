@@ -214,4 +214,33 @@ final class progress_store_test extends \advanced_testcase {
         manager::delete_course_data((int) $this->course->id);
         $this->assertFalse($DB->record_exists(progress_store::TABLE, ['courseid' => $this->course->id]));
     }
+
+    /**
+     * Refreshing another person, as happens when a teacher grades, does not cost a query per activity.
+     */
+    public function test_refresh_queries_do_not_grow_with_the_course(): void {
+        global $DB;
+        $this->complete(1, (int) $this->anna->id);
+        $this->setAdminUser();
+        $course = get_course($this->course->id);
+        progress_store::refresh_user($course, (int) $this->anna->id);
+        $before = $DB->perf_get_reads();
+        progress_store::refresh_user($course, (int) $this->anna->id);
+        $few = $DB->perf_get_reads() - $before;
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->getDataGenerator()->create_module('page', [
+                'course' => $course->id,
+                'section' => 2,
+                'completion' => COMPLETION_TRACKING_MANUAL,
+            ]);
+        }
+        $course = get_course($course->id);
+        progress_store::refresh_user($course, (int) $this->anna->id);
+        $before = $DB->perf_get_reads();
+        $states = progress_store::refresh_user($course, (int) $this->anna->id);
+        $this->assertSame($few, $DB->perf_get_reads() - $before);
+        $this->assertSame(2, $states[$this->sections[1]]['done']);
+        $this->assertSame(11, $states[$this->sections[2]]['total']);
+    }
 }

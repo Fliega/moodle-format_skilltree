@@ -412,7 +412,10 @@ class Editor {
         if (problem) {
             getString(problem, 'format_skilltree', names).then((text) => {
                 this.viewer.announce(text);
-                addToast(text, {type: 'warning'});
+                // A toast prints HTML, and the names of the skills are text.
+                const safe = document.createElement('div');
+                safe.textContent = text;
+                addToast(safe.innerHTML, {type: 'warning'});
                 return text;
             }).catch(Notification.exception);
             return false;

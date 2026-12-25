@@ -164,6 +164,16 @@ class format_skilltree extends core_courseformat\base {
     }
 
     /**
+     * Display name of a section as plain text, for templates that escape it themselves.
+     *
+     * @param int|stdClass|section_info $section Section object or number.
+     * @return string
+     */
+    public function get_plain_section_name($section): string {
+        return html_entity_decode($this->get_section_name($section), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
      * Default section name: "Course hub" for section 0, "Skill N" for the others.
      *
      * @param int|stdClass|section_info $section Section object or number.

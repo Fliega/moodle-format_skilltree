@@ -166,7 +166,7 @@ class progress_overview implements renderable, templatable {
             $tier = (string) $graph['nodes'][$sectionid]->nodetier;
             $skills[$sectionid] = [
                 'sectionid' => $sectionid,
-                'name' => $this->format->get_section_name($sections[$sectionid]),
+                'name' => $this->format->get_plain_section_name($sections[$sectionid]),
                 'tierlabel' => get_string('tier_' . $tier, 'format_skilltree'),
                 'hidden' => !$sections[$sectionid]->visible,
             ];

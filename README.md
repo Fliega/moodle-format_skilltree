@@ -73,7 +73,7 @@ are read and drawn as links.
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 2.0.1 (stable) |
+| Release | 2.0.2 (stable) |
 | Dependencies | None |
 
 ## Installation

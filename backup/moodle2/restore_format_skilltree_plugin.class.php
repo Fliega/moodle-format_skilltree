@@ -111,9 +111,14 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
 
     /**
      * Writes the parked links with the new section ids and remaps the stored restriction blocks.
+     *
+     * Moodle calls this for every restored course, whatever its format.
      */
     protected function after_restore_course() {
         $courseid = (int) $this->task->get_courseid();
+        if (!manager::is_skilltree_course($courseid)) {
+            return;
+        }
         $this->restore_edges($courseid);
         $this->remap_sync_blocks($courseid);
         $this->clear_foreign_badges($courseid);
