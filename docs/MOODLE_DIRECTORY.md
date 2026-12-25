@@ -48,7 +48,7 @@ Editing teachers and managers arrange the map and save templates. Non-editing te
 
 ### Stored data
 
-For each student, the format stores the state of each skill, points, finished tiers and the preferred view. Imported points are kept as one number per student. Templates keep the name of their author and are visible to other teachers of the site. All data stays in your Moodle database. The Privacy API covers export and deletion; after a deletion request, a template remains without its author.
+For each student, the format stores the state of each skill, points, finished tiers and the preferred view. Imported points are kept as one number per student. Templates keep the name of their author and are visible to other teachers of the site. All student data stays in your Moodle database. The Privacy API covers export and deletion; after a deletion request, a template remains without its author.
 
 ### Optional syllabus helper
 
