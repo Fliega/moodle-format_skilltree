@@ -115,7 +115,7 @@ Figures of version 2.1.1 on Moodle 5.3:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 145 tests with 1,683 checks, on PostgreSQL and MariaDB, and on Moodle 4.5 |
+| Unit tests | 146 tests with 1,684 checks, on PostgreSQL and MariaDB, and on Moodle 4.5 |
 | Browser tests | 17 scenarios with 229 steps in Chrome, with accessibility checks of the editor and the three looks |
 | Trial with realistic data | 300 learners in 6 groups and 24 skills; states, points and tiers compared with separate database queries, no difference |
 | Large courses | Courses with 1, 50 and 150 sections, 0.2 seconds for the page of a learner |

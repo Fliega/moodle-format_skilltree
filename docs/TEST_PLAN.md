@@ -113,6 +113,8 @@ About 15 minutes.
 
 ## Teachers
 
+- [ ] TP-34 **Moodle 4.5.** *Learner progress* and the map editor at 390 and 1366 pixels: only the table scrolls sideways, the
+  tiers are grey, *stuck* is red, and no text for screen readers can be seen next to the medals.
 - [ ] TP-40 `st_tutor` sees the 50 learners of Lab 1, also with the number of another group in the address and in the download.
   `st_nogroup` sees nobody.
 - [ ] TP-41 Filter by *Stuck*, *Not started*, *On track* and *Completed*: the numbers add up to 300.

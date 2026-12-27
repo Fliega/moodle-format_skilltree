@@ -102,6 +102,21 @@ final class external_test extends \externallib_advanced_testcase {
     }
 
     /**
+     * The map can be read when the name of a section has tags and the site keeps them.
+     */
+    public function test_get_graph_with_tags_in_names(): void {
+        global $DB;
+        set_config('formatstringstriptags', 0);
+        $DB->set_field('course_sections', 'name', 'Is <b>p<0.05</b> enough?', ['id' => $this->sections[1]]);
+        rebuild_course_cache((int) $this->course->id, true);
+        $this->setUser($this->student);
+        $result = get_graph::execute((int) $this->course->id);
+        $result = external_api::clean_returnvalue(get_graph::execute_returns(), $result);
+        $names = array_column($result['nodes'], 'name', 'sectionid');
+        $this->assertStringContainsString('enough?', $names[$this->sections[1]]);
+    }
+
+    /**
      * The proposal passes the service layer, and learners cannot ask for it.
      */
     public function test_autobuild(): void {

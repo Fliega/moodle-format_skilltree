@@ -16,6 +16,8 @@ Fixed
 * Two people opening a course for the first time at the same moment no longer get a database error.
 * Names and descriptions with a "less than" sign, as in "p<0.05", are not cut off in templates, new skills and proposals of the syllabus helper.
 * Course pages in courses with many sections load faster, because sections that are only on the map are no longer prepared. This also removes a script error in the browser console for teachers.
+* *Learner progress* on Moodle 4.5: labels such as *Stuck* and *Hidden from students* have their colour, and the page is not wider than the screen of a phone. The select boxes of the map editor have a border.
+* The map can be read through the web service when section names have tags and the site keeps them.
 * Changes made in the map editor while the map is being saved stay marked as unsaved. Before, they were lost without a warning when the server was slow.
 * The link *Who is working on this skill* is readable in dark mode.
 * Only people who may award badges (`moodle/badges:awardbadge`) can choose the badge of a tier, in the course settings, through web services and when a backup is restored into a course. Before, the right to change the course was enough. Badges that are already linked go on being issued.

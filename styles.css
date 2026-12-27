@@ -50,6 +50,12 @@
     border: 0;
 }
 
+/* In a wide table, the text stays in its cell. Else it makes the page as wide as the table on phones. */
+.format-skilltree .st-learners .visually-hidden {
+    position: relative;
+    display: block;
+}
+
 .format-skilltree .st-muted {
     color: var(--st-muted);
 }
@@ -1664,4 +1670,51 @@
 
 .format-skilltree .st-skin-constellation .st-edge.is-met {
     stroke-width: 2.5;
+}
+
+/* Moodle 4.5 comes with Bootstrap 4 and has no rules for these classes. :where() adds no weight: the rules of newer themes win. */
+:where(.format-skilltree) .text-bg-warning {
+    color: #000;
+    background-color: var(--warning);
+}
+
+:where(.format-skilltree) .text-bg-danger {
+    color: #fff;
+    background-color: var(--danger);
+}
+
+:where(.format-skilltree) .text-bg-secondary {
+    color: #000;
+    background-color: var(--secondary);
+}
+
+:where(.format-skilltree) .form-select {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: #495057;
+    background-color: #fff;
+    border: 1px solid #8f959e;
+    border-radius: 0.5rem;
+}
+
+:where(.format-skilltree) .form-select:focus {
+    border-color: #87b6df;
+    outline: 0;
+    box-shadow: 0 0 0 0.25rem rgba(15, 108, 191, 0.5);
+}
+
+:where(.format-skilltree) .form-select:disabled {
+    background-color: #e9ecef;
+}
+
+:where(.format-skilltree) .form-select-sm {
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+    padding-left: 0.5rem;
+    font-size: 0.875rem;
+    border-radius: 0.25rem;
 }
