@@ -282,6 +282,64 @@ final class progress_store_test extends \advanced_testcase {
             array_column($json->c[0]->c[0]->c, 'cm')
         );
         $this->assertSame([[$this->sections[2], $this->sections[1], 'and']], graph\availability_sync::read_links($this->course));
+
+        // The setting of the course leaves the subsection out again, for the state and for the restriction.
+        update_course((object) ['id' => $this->course->id, 'countsubsections' => 0]);
+        $json = json_decode(get_fast_modinfo($this->course->id)->get_section_info(1)->availability);
+        $this->assertSame((int) $modinfo->sections[2][0], $json->c[0]->c[0]->cm);
+        $completion->update_state($modinfo->get_cm($page->cmid), COMPLETION_INCOMPLETE, (int) $this->anna->id);
+        $state = progress_store::refresh_user($this->course, (int) $this->anna->id)[$this->sections[2]];
+        $this->assertTrue($state['mastered']);
+        $this->assertSame(1, $state['total']);
+        $this->assertTrue(manager::left_out_subsections((int) $this->course->id));
+
+        // It survives a visit to another format, and so does the opposite.
+        foreach ([0, 1] as $value) {
+            update_course((object) ['id' => $this->course->id, 'countsubsections' => $value]);
+            update_course((object) ['id' => $this->course->id, 'format' => 'topics']);
+            update_course((object) ['id' => $this->course->id, 'format' => 'skilltree']);
+            $this->assertSame((bool) $value, manager::counts_subsections((int) $this->course->id));
+        }
+    }
+
+    /**
+     * Hiding activities takes nothing away from who has completed them, and does not hold up the others.
+     */
+    public function test_hiding_takes_nothing_away(): void {
+        $annaid = (int) $this->anna->id;
+        $lukasid = (int) $this->lukas->id;
+        manager::save_graph((int) $this->course->id, [
+            ['sectionid' => $this->sections[2], 'posx' => 300, 'posy' => 40, 'nodetier' => 'foundation'],
+        ], [
+            ['fromsectionid' => $this->sections[1], 'tosectionid' => $this->sections[2], 'edgetype' => 'and',
+                'syncavailability' => 1],
+        ]);
+        $this->complete(1, $annaid);
+        $hidden = get_fast_modinfo($this->course)->sections[1];
+        foreach ($hidden as $cmid) {
+            set_coursemodule_visible($cmid, 0);
+            manager::resync((int) $this->course->id);
+            $state = progress_store::refresh_user($this->course, $annaid)[$this->sections[1]];
+            $this->assertSame('mastered', $state['state']);
+            $this->assertSame(50, $state['xp']);
+        }
+        $this->assertNull(get_fast_modinfo($this->course->id)->get_section_info(2)->availability);
+
+        $states = progress_store::refresh_user($this->course, $lukasid);
+        $this->assertSame('available', $states[$this->sections[1]]['state']);
+        $this->assertSame(0, $states[$this->sections[1]]['xp']);
+        $this->assertSame('available', $states[$this->sections[2]]['state']);
+        $this->assertSame([], array_keys(awards::get_user_awards((int) $this->course->id, $lukasid)));
+        $this->complete(2, $lukasid);
+        $this->assertSame(['foundation'], array_keys(awards::get_user_awards((int) $this->course->id, $lukasid)));
+
+        // Hiding or showing the whole section measures the learners again.
+        ob_start();
+        $this->runAdhocTasks(refresh_progress::class);
+        ob_end_clean();
+        $this->assertCount(0, \core\task\manager::get_adhoc_tasks(refresh_progress::class));
+        course_update_section($this->course, get_fast_modinfo($this->course)->get_section_info(2), ['visible' => 0]);
+        $this->assertCount(1, \core\task\manager::get_adhoc_tasks(refresh_progress::class));
     }
 
     /**

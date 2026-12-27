@@ -220,6 +220,30 @@ final class testout_test extends \advanced_testcase {
     }
 
     /**
+     * Hiding the graded activities keeps the skill for who had reached the grade, and shows nothing about later grades.
+     */
+    public function test_hidden_graded_activities(): void {
+        $this->save(['masteryrule' => ['type' => 'grade', 'min' => 70]]);
+        $late = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        $this->grade(1, 100);
+        $this->grade(2, 70);
+        $this->assertSame(progress::STATE_MASTERED, $this->state(1));
+        foreach ($this->assigns as $assign) {
+            set_coursemodule_visible($assign->cmid, 0);
+        }
+        manager::resync((int) $this->course->id);
+        progress_store::refresh_course(get_course($this->course->id));
+        $this->assertSame(progress::STATE_MASTERED, $this->state(1));
+        $this->assertTrue($this->is_open(2));
+
+        $this->student = $late;
+        $this->grade(1, 100);
+        $this->grade(2, 100);
+        $this->assertNotSame(progress::STATE_MASTERED, $this->state(1));
+        $this->assertTrue($this->is_open(2));
+    }
+
+    /**
      * A side-quest never locks the main path and does not count for tiers.
      */
     public function test_sidequest_never_blocks(): void {

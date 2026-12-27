@@ -68,6 +68,11 @@ About 15 minutes.
 
 - [ ] TP-15 **Subsection.** In skill 5 complete the reading, the exercise and the report: in progress, 3 of 4. Complete
   "Practice in a subsection": mastered. (`test_subsection_and_hidden_activities`)
+- [ ] TP-13 **Setting for subsections.** Set *Activities in subsections count* to no: learners with the three activities of
+  skill 5 have it, after the ad hoc task also in *Learner progress*. Set it to yes: everything is as before. Switch the
+  format to topics and back: the setting is still the same. (`progress_store_test`)
+- [ ] TP-14 **Hiding afterwards.** Hide one, then all activities of skill 3. Whoever had mastered it keeps skill and points,
+  and skill 7 opens for everybody. (`test_hiding_takes_nothing_away`)
 - [ ] TP-16 **Hidden activity.** Skill 2 is mastered with its three visible activities.
 - [ ] TP-17 **Minimum grade.** Skill 7 with 59 in the report: not mastered, also when everything is completed. With 60: mastered.
 - [ ] TP-18 **Hidden grade.** Hide the report of skill 7: the grade does not count until it is shown. Then open the course.
@@ -113,14 +118,18 @@ About 15 minutes.
 ## Course administration
 
 - [ ] TP-50 **Other formats.** Switch to weeks, social and single activity and back. Positions, tiers, points, all links and the
-  restrictions are the same as before, none is there twice. (`test_map_survives_other_format`)
+  restrictions are the same as before, none is there twice, and they go when the links are removed. Repeat it, and add, hide
+  and delete an activity while the course has the other format. (`test_map_survives_other_format`,
+  `test_restriction_recognised_after_changes`)
 - [ ] TP-51 A course that never had the format: its restrictions become links. (`test_import_on_format_switch`)
 - [ ] TP-52 Backup with user data, restore, *Copy course* and *Import*: skills and links are complete and point to the new
-  sections. (`backup_restore_test`)
+  sections. A backup made with 2.1.0 of a course with subsections has *Activities in subsections count* set to no.
+  (`backup_restore_test`)
 - [ ] TP-53 **Reset** with *Delete all completion data*: tiers are gone, after the ad hoc task no skill is mastered, and learners
   can earn everything again. (`test_course_reset`)
 - [ ] TP-54 Delete a skill in the middle of a path: its links and restrictions disappear with it.
-- [ ] TP-55 Delete the course: no rows are left in the tables `format_skilltree_*`, except templates.
+- [ ] TP-55 Delete the course, once while it has another format: no rows are left in the tables `format_skilltree_*`,
+  except templates. (`test_no_orphans`)
 
 ## Import of points
 
@@ -151,7 +160,8 @@ A course in the size of a lecture, once for each release that changes the rules,
 1. Seed 300 learners. Work out done, total, mastered, locked and points of every learner and skill with own queries on
    `course_modules_completion` and `grade_grades`. Compare with *Learner progress*, `format_skilltree_progress` and the
    tiers. No difference is allowed.
-2. Install the previous release, seed, upgrade, run the ad hoc tasks and compare again. Only fixed faults may differ.
+2. Install the previous release, seed, upgrade, run the ad hoc tasks and compare again. Only fixed faults may differ, and
+   nobody may lose a skill, points, a tier or an open section.
 3. Open the course page with 6 requests of one learner at once, with a tier due and with an empty table of nodes.
 4. Run each ad hoc task alone, not through a page.
 5. Open courses with 1, 50 and 150 sections as a learner, as a teacher and with editing on.
@@ -164,6 +174,7 @@ Figures of version 2.1.1, December 2026, Moodle 5.3, PHP 8.3, PostgreSQL 18, Doc
 | --- | --- | --- |
 | States that differ from the own queries | 0 of 7,200 | 0 |
 | Learners with a wrong tier | 0 of 300 | 0 |
+| Learners who lost something by the upgrade from 2.1.0 | 0 of 300 | 0 |
 | Refreshing the progress of 300 learners | 0.1 seconds, 158 queries | 10 seconds |
 | Course page with 150 sections, learner | 0.2 seconds, 1.1 MB | 1 second |
 | The same with editing on | 1.6 seconds, 14 MB | 5 seconds |

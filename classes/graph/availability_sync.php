@@ -28,6 +28,7 @@ namespace format_skilltree\graph;
 use cm_info;
 use core_availability\tree;
 use course_modinfo;
+use format_skilltree\manager;
 use section_info;
 use stdClass;
 
@@ -59,21 +60,24 @@ class availability_sync {
      * Activities of a section that learners can be asked for, in course order, with those of its subsections.
      *
      * Hidden activities are left out, unless the whole section is hidden: that says nothing about the single activity.
+     * The course decides whether subsections count.
      *
      * @param course_modinfo $modinfo Course module info.
      * @param section_info $section Section.
+     * @param bool $hidden Whether to list hidden activities as well.
      * @return \cm_info[]
      */
-    public static function section_cms(course_modinfo $modinfo, section_info $section): array {
+    public static function section_cms(course_modinfo $modinfo, section_info $section, bool $hidden = false): array {
+        $subsections = manager::counts_subsections((int) $modinfo->get_course_id());
         $result = [];
         foreach ($modinfo->get_sections()[$section->section] ?? [] as $cmid) {
             $cm = $modinfo->get_cm($cmid);
-            if (!empty($cm->deletioninprogress) || (!$cm->visible && $section->visible)) {
+            if (!empty($cm->deletioninprogress) || (!$hidden && !$cm->visible && $section->visible)) {
                 continue;
             }
             $inner = $cm->modname === 'subsection' ? $cm->get_delegated_section_info() : null;
             if ($inner) {
-                $result = array_merge($result, self::section_cms($modinfo, $inner));
+                $result = $subsections ? array_merge($result, self::section_cms($modinfo, $inner, $hidden)) : $result;
             } else {
                 $result[] = $cm;
             }
@@ -86,15 +90,16 @@ class availability_sync {
      *
      * @param course_modinfo $modinfo Course module info.
      * @param int $sectionid Section id.
+     * @param bool $hidden Whether to list hidden activities as well.
      * @return \cm_info[]
      */
-    public static function tracked_cms(course_modinfo $modinfo, int $sectionid): array {
+    public static function tracked_cms(course_modinfo $modinfo, int $sectionid, bool $hidden = false): array {
         $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
         if (!$section) {
             return [];
         }
         return array_values(array_filter(
-            self::section_cms($modinfo, $section),
+            self::section_cms($modinfo, $section, $hidden),
             fn(cm_info $cm): bool => $cm->completion != COMPLETION_TRACKING_NONE
         ));
     }
@@ -161,8 +166,23 @@ class availability_sync {
             }
             course_update_section($course, $section, ['availability' => $updated]);
         }
-        $format->update_section_format_options(['id' => $section->id, self::OPTION => $newblock]);
+        self::store_block($format, (int) $section->id, $newblock);
         return true;
+    }
+
+    /**
+     * Notes the block that the format has written into a section.
+     *
+     * Moodle deletes the section options of a format when a course leaves it, so the node keeps a copy.
+     *
+     * @param \core_courseformat\base $format Course format.
+     * @param int $sectionid Section id.
+     * @param string $block Block as JSON, empty for none.
+     */
+    protected static function store_block(\core_courseformat\base $format, int $sectionid, string $block): void {
+        global $DB;
+        $format->update_section_format_options(['id' => $sectionid, self::OPTION => $block]);
+        $DB->set_field('format_skilltree_nodes', 'syncblock', $block === '' ? null : $block, ['sectionid' => $sectionid]);
     }
 
     /**
@@ -312,21 +332,24 @@ class availability_sync {
     /**
      * Finds the blocks of this format again in a course that had another format meanwhile.
      *
-     * Moodle deletes the section options of a format when a course leaves it. Without the stored copy, the next sync would
-     * take the block for a restriction of the teacher and add a second one.
+     * Without the section option, the next sync would take the block for a restriction of the teacher and add a second one.
+     * Only an unchanged block is recognised: the copy kept in the node or, for courses that left the format before there was
+     * a copy, the block that today's links and activities lead to. Everything else belongs to the teacher.
      *
      * @param stdClass $course Course record.
      * @param stdClass[] $edges Edge records.
      */
     public static function recognise_blocks(stdClass $course, array $edges): void {
+        global $DB;
         $format = course_get_format($course);
         $requirements = self::requirements($course);
+        $stored = $DB->get_records_menu('format_skilltree_nodes', ['courseid' => $course->id], '', 'sectionid, syncblock');
         foreach (get_fast_modinfo($course)->get_section_info_all() as $section) {
-            $block = self::build_block($requirements, (int) $section->id, $edges);
+            $sectionid = (int) $section->id;
+            $block = json_decode((string) ($stored[$sectionid] ?? '')) ?? self::build_block($requirements, $sectionid, $edges);
             $root = $section->availability ? json_decode($section->availability) : null;
-            if ($block !== null && self::remove_block($root, $block)) {
-                $format->update_section_format_options(['id' => $section->id, self::OPTION => json_encode($block)]);
-            }
+            $found = is_object($block) && self::remove_block($root, $block);
+            self::store_block($format, $sectionid, $found ? json_encode($block) : '');
         }
     }
 

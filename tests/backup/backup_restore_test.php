@@ -199,6 +199,32 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * The setting for subsections arrives in the copy, and a backup from before it leaves subsections out.
+     */
+    public function test_restore_of_subsection_setting(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->enablecompletion = true;
+        \core\plugininfo\mod::enable_plugin('subsection', 1);
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'skilltree', 'numsections' => 2, 'enablecompletion' => 1]);
+        $subsection = $generator->create_module('subsection', ['course' => $course->id, 'section' => 1]);
+        $inner = $DB->get_record('course_sections', ['component' => 'mod_subsection', 'itemid' => $subsection->id]);
+        $generator->create_module('page', ['course' => $course->id, 'section' => $inner->section, 'completion' => 1]);
+        $this->assertTrue(manager::counts_subsections($this->backup_and_restore($course)));
+
+        update_course((object) ['id' => $course->id, 'countsubsections' => 0]);
+        $DB->set_field('course', 'shortname', 'second', ['id' => $course->id]);
+        $this->assertFalse(manager::counts_subsections($this->backup_and_restore(get_course($course->id))));
+
+        // An older version has neither the setting nor the field.
+        $DB->delete_records('course_format_options', ['courseid' => $course->id, 'name' => 'countsubsections']);
+        $DB->set_field('course', 'shortname', 'third', ['id' => $course->id]);
+        $this->assertFalse(manager::counts_subsections($this->backup_and_restore(get_course($course->id))));
+    }
+
+    /**
      * A course in another format is restored without skill map data.
      */
     public function test_restore_of_another_format(): void {

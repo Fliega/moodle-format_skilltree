@@ -68,6 +68,12 @@ $string['confirmapplytemplate'] = 'Apply the template "{$a->name}" to this cours
 $string['confirmdeletetemplate'] = 'Delete the template "{$a->name}"? Courses that started from it keep their maps.';
 $string['continue'] = 'Continue';
 $string['countof'] = '{$a->done}/{$a->total} skills';
+$string['countsubsections'] = 'Activities in subsections count';
+$string['countsubsections_help'] = 'Whether activities in a subsection belong to the skill that holds the subsection: for mastering the skill, for a minimum grade and for the access restrictions of the skills behind it.
+
+If you switch this on in a running course, learners who have not completed these activities lose the skill and its XP until they do, and skills behind it can lock again. Tiers they have mastered stay.
+
+If you switch it off, a skill is mastered without these activities.';
 $string['criteria_completion'] = 'Complete all {$a} tracked activities.';
 $string['criteria_grade'] = 'Reach {$a}% in the graded activities of this skill.';
 $string['criteria_none'] = 'Nothing to complete yet: this skill has no tracked activities.';

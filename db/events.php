@@ -31,6 +31,14 @@ $observers = [
         'callback' => '\format_skilltree\observer::section_deleted',
     ],
     [
+        'eventname' => '\core\event\course_section_updated',
+        'callback' => '\format_skilltree\observer::section_updated',
+    ],
+    [
+        'eventname' => '\core\event\course_deleted',
+        'callback' => '\format_skilltree\observer::course_deleted',
+    ],
+    [
         'eventname' => '\core\event\course_section_created',
         'callback' => '\format_skilltree\observer::course_changed',
     ],

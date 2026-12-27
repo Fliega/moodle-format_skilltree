@@ -4,10 +4,11 @@ Notes for administrators and developers moving between releases of `format_skill
 
 ## 2.1.1
 
-* No change to the database structure. The upgrade queues the background task of each course that uses the format, which measures the learners again and rewrites the enforced restrictions.
-* Skills with a subsection: tracked activities in the subsection now have to be completed as well. Learners who had not done them see the skill as in progress, and skills behind an enforced link can lock again until they are done. Tiers already mastered stay. To keep the old behaviour for an activity, switch its completion tracking off.
-* Skills with hidden activities can be mastered without them.
-* New methods `availability_sync::section_cms()`, `manager::start_map()`, `manager::with_lock()` and `manager::plain_text()`, and an observer for `\core\event\course_reset_ended`.
+* New fields `syncblock` and `countsubsections` in `format_skilltree_nodes`, created by the upgrade. The first keeps the last access restriction written for each section, the second a copy of the course setting for courses that use another format for a while.
+* The upgrade deletes rows of courses and sections that no longer exist, and queues the background task of each course that uses the format, which measures the learners again and rewrites the enforced restrictions.
+* New course format option `countsubsections` (*Activities in subsections count*). New courses start with yes. The upgrade stores no in existing courses with tracked activities in subsections, where these activities did not count before, and yes in all others. Backups made before this version are restored with no when the course has such activities. Switching it on in a running course can take a skill back from learners who have not done these activities, until they have; tiers stay.
+* Skills with hidden activities can be mastered without them. A skill whose tracked activities are all hidden no longer locks the skills behind it.
+* New methods `availability_sync::section_cms()`, `manager::start_map()`, `manager::with_lock()` and `manager::plain_text()`, and observers for `\core\event\course_reset_ended`, `\core\event\course_section_updated` and `\core\event\course_deleted`.
 
 ## 2.1.0
 

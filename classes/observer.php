@@ -26,6 +26,7 @@
 namespace format_skilltree;
 
 use core\event\base;
+use core\event\course_deleted;
 use core\event\course_reset_ended;
 use core\event\course_section_deleted;
 
@@ -48,6 +49,26 @@ class observer {
         if (manager::is_skilltree_course((int) $event->courseid)) {
             progress_store::queue_course_refresh((int) $event->courseid);
         }
+    }
+
+    /**
+     * Hidden or shown sections: measures the learners again.
+     *
+     * @param base $event The event.
+     */
+    public static function section_updated(base $event): void {
+        if (manager::is_skilltree_course((int) $event->courseid)) {
+            progress_store::queue_course_refresh((int) $event->courseid);
+        }
+    }
+
+    /**
+     * Deletes what is left of a course that had another format in the end.
+     *
+     * @param course_deleted $event The event.
+     */
+    public static function course_deleted(course_deleted $event): void {
+        manager::delete_course_data((int) $event->objectid);
     }
 
     /**

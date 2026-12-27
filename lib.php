@@ -248,12 +248,21 @@ class format_skilltree extends core_courseformat\base {
                 'default' => (int) ($config->syncavailability ?? 1),
                 'type' => PARAM_BOOL,
             ],
+            'countsubsections' => [
+                'default' => 1,
+                'type' => PARAM_BOOL,
+            ],
         ];
         foreach (\format_skilltree\manager::TIERS as $tier) {
             $options[\format_skilltree\awards::badge_option($tier)] = ['default' => 0, 'type' => PARAM_INT];
         }
         if (!$foreditform) {
             return $options;
+        }
+        $courseid = (int) $this->get_courseid();
+        $manager = \format_skilltree\manager::class;
+        if ($courseid && !$manager::is_skilltree_course($courseid) && $manager::left_out_subsections($courseid)) {
+            $options['countsubsections']['default'] = 0;
         }
 
         $yesno = [0 => new lang_string('no'), 1 => new lang_string('yes')];
@@ -263,6 +272,7 @@ class format_skilltree extends core_courseformat\base {
             'mapskin' => ['element_type' => 'select', 'element_attributes' => [self::get_skin_options()]],
             'pinhub' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
             'syncavailability' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
+            'countsubsections' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
         ];
         $result = [];
         foreach ($options as $name => $option) {
@@ -342,9 +352,18 @@ class format_skilltree extends core_courseformat\base {
                 }
             }
         }
+        $courseid = (int) $this->get_courseid();
+        $isnew = $oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree';
+        if ($isnew && !isset($data['countsubsections'])) {
+            $data['countsubsections'] = (int) !\format_skilltree\manager::left_out_subsections($courseid);
+        }
         $changed = $this->update_format_options($data);
-        if ($oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree') {
-            \format_skilltree\manager::start_map((int) $this->get_courseid());
+        if ($isnew) {
+            \format_skilltree\manager::start_map($courseid);
+        } else if ($before && $before['countsubsections'] != $this->get_format_options()['countsubsections']) {
+            \format_skilltree\manager::remember_subsections($courseid);
+            \format_skilltree\manager::resync($courseid);
+            \format_skilltree\progress_store::queue_course_refresh($courseid);
         }
         $templateid = (int) ($data[self::TEMPLATE_FIELD] ?? 0);
         if ($oldcourse === null && $templateid && $this->get_courseid()) {

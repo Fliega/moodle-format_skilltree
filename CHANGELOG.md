@@ -6,9 +6,11 @@ All notable changes to `format_skilltree` are listed here. Versions follow seman
 
 Fixed
 
-* Activities in subsections count for the skill that holds the subsection, for mastery, minimum grades and enforced links. Before, learners could master the skill without them.
-* Hidden activities do not count. Before, a skill with a hidden activity that tracks completion could not be mastered by anybody.
-* A course that is switched to another format and back keeps its map. Before, tiers, XP, positions, recommended links, side-quests and mastery rules were lost.
+* Activities in subsections can count for the skill that holds the subsection, for mastery, minimum grades and enforced links. Before, learners could always master the skill without them. The new course setting *Activities in subsections count* decides. It is on in new courses. The update switches it off in existing courses that have such activities, so nobody loses a skill, points or an open section; teachers can switch it on.
+* Hidden activities do not count. Before, a skill with a hidden activity that tracks completion could not be mastered by anybody. Learners who mastered a skill keep it when activities of it are hidden, and a skill with hidden activities only does not hold up a tier or the skills behind it.
+* A course that is switched to another format and back keeps its map. Before, tiers, XP, positions, recommended links, side-quests and mastery rules were lost. The access restrictions of enforced links are recognised again, also when activities were added, hidden or deleted in the meantime. Before, they could be there twice and stay after the link was removed.
+* Hiding or showing a section updates the stored progress of the learners.
+* Deleting a course also deletes its map, stored progress and mastered tiers. The update removes what earlier versions left behind.
 * Badges linked to a tier that learners had already earned are issued. The background task stopped with an error.
 * Resetting a course with its completion data also removes the mastered tiers, and the reports show the new state. Before, learners could not earn a tier again.
 * Two people opening a course for the first time at the same moment no longer get a database error.

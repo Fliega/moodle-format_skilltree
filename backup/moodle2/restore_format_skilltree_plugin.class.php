@@ -95,6 +95,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             'issidequest' => empty($data->issidequest) ? 0 : 1,
             'testoutcmid' => null,
             'testoutmingrade' => null,
+            'countsubsections' => empty($data->countsubsections) ? 0 : 1,
             'timecreated' => (int) $data->timecreated,
             'timemodified' => (int) $data->timemodified,
         ];
@@ -155,6 +156,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
         $this->restore_testouts($courseid);
         $this->remap_sync_blocks($courseid);
         $this->clear_foreign_badges($courseid);
+        $this->keep_old_subsections($courseid);
         manager::purge_cache($courseid);
         manager::ensure_nodes($courseid);
     }
@@ -275,7 +277,27 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             if ($value !== $record->value) {
                 $DB->set_field('course_format_options', 'value', $value, ['id' => $record->id]);
             }
+            $DB->set_field('format_skilltree_nodes', 'syncblock', $value, ['sectionid' => $record->sectionid]);
         }
+    }
+
+    /**
+     * Leaves activities in subsections out if the backup is from a version without this setting.
+     *
+     * The settings of an existing course stay as they are, unless the restore replaces them.
+     *
+     * @param int $courseid Course id.
+     */
+    protected function keep_old_subsections(int $courseid): void {
+        global $DB;
+        $isnew = $this->task->get_target() == backup::TARGET_NEW_COURSE;
+        $replaced = $isnew || ($this->task->setting_exists('overwrite_conf') && $this->get_setting_value('overwrite_conf'));
+        if ($replaced && manager::left_out_subsections($courseid)) {
+            $where = ['courseid' => $courseid, 'format' => 'skilltree', 'sectionid' => 0, 'name' => 'countsubsections'];
+            $DB->set_field('course_format_options', 'value', '0', $where);
+            \core_courseformat\base::reset_course_cache($courseid);
+        }
+        manager::remember_subsections($courseid);
     }
 
     /**

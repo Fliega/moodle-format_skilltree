@@ -82,7 +82,7 @@ class backup_format_skilltree_plugin extends backup_format_plugin {
             ['id'],
             [
                 'posx', 'posy', 'nodetier', 'icon', 'colorhex', 'xppoints', 'masteryrule', 'issidequest', 'testoutcmid',
-                'testoutmingrade', 'timecreated', 'timemodified',
+                'testoutmingrade', 'countsubsections', 'timecreated', 'timemodified',
             ]
         );
         $wrapper->add_child($node);
