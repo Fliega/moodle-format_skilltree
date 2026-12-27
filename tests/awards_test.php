@@ -167,6 +167,47 @@ final class awards_test extends \advanced_testcase {
     }
 
     /**
+     * Only people who may award badges decide which badge a tier has. A badge linked before goes on being issued.
+     */
+    public function test_linking_needs_permission(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/course/externallib.php');
+        $this->setAdminUser();
+        $sink = $this->redirectMessages();
+        $id = (int) $this->course->id;
+        $linked = $this->create_badge($id);
+        $wanted = $this->create_badge($id);
+        $first = awards::badge_option('foundation');
+        $last = awards::badge_option('capstone');
+        course_get_format($id)->update_course_format_options([$first => $linked->id]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $role = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        $context = \context_course::instance($id);
+        assign_capability('moodle/badges:awardbadge', CAP_PROHIBIT, $role, $context->id);
+
+        $this->setUser($teacher);
+        \core_courseformat\base::reset_course_cache($id);
+        $this->assertSame('hidden', course_get_format($id)->course_format_options(true)[$first]['element_type']);
+        $result = \core_course_external::update_courses([['id' => $id, 'courseformatoptions' => [
+            ['name' => $first, 'value' => 0],
+            ['name' => $last, 'value' => $wanted->id],
+            ['name' => 'hiddensections', 'value' => 1],
+        ]]]);
+        $this->assertSame([], $result['warnings']);
+        $options = course_get_format($id)->get_format_options();
+        $this->assertEquals([$linked->id, 0], [$options[$first], $options[$last]]);
+
+        $this->complete_section(1);
+        $this->assertTrue($linked->is_issued($this->student->id));
+
+        assign_capability('moodle/badges:awardbadge', CAP_ALLOW, $role, $context->id, true);
+        \core_courseformat\base::reset_course_cache($id);
+        course_get_format($id)->update_course_format_options([$last => $wanted->id]);
+        $this->assertEquals($wanted->id, course_get_format($id)->get_format_options()[$last]);
+        $sink->close();
+    }
+
+    /**
      * Badges of another course, inactive badges and disabled course badges are never issued.
      */
     public function test_badge_guards(): void {

@@ -236,6 +236,17 @@ class awards {
     }
 
     /**
+     * Whether somebody may decide which badge a tier has. A link awards the badge, so it takes that permission.
+     *
+     * @param int $courseid Course id.
+     * @param int|null $userid User id, null for the current user.
+     * @return bool
+     */
+    public static function can_link_badges(int $courseid, ?int $userid = null): bool {
+        return has_capability('moodle/badges:awardbadge', context_course::instance($courseid), $userid);
+    }
+
+    /**
      * Course badges that can be linked to a tier, for the course settings form.
      *
      * @param int $courseid Course id, 0 for a new course.

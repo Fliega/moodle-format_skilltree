@@ -353,6 +353,12 @@ class format_skilltree extends core_courseformat\base {
             }
         }
         $courseid = (int) $this->get_courseid();
+        if ($courseid && !\format_skilltree\awards::can_link_badges($courseid)) {
+            foreach (\format_skilltree\manager::TIERS as $tier) {
+                $name = \format_skilltree\awards::badge_option($tier);
+                $data[$name] = $before[$name] ?? 0;
+            }
+        }
         $isnew = $oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree';
         if ($isnew && !isset($data['countsubsections'])) {
             $data['countsubsections'] = (int) !\format_skilltree\manager::left_out_subsections($courseid);
@@ -377,7 +383,7 @@ class format_skilltree extends core_courseformat\base {
     /**
      * Course settings fields that link a course badge to each tier.
      *
-     * The fields are hidden when course badges are disabled on the site.
+     * The fields are hidden when course badges are disabled on the site, and from people who may not award badges.
      *
      * @param array $options Course format options with their defaults.
      * @return array
@@ -385,7 +391,9 @@ class format_skilltree extends core_courseformat\base {
     protected function badge_format_options(array $options): array {
         global $CFG;
         $enabled = !empty($CFG->enablebadges) && !empty($CFG->badges_allowcoursebadges);
-        $choices = $enabled ? \format_skilltree\awards::badge_choices((int) $this->get_courseid()) : [];
+        $courseid = (int) $this->get_courseid();
+        $enabled = $enabled && (!$courseid || \format_skilltree\awards::can_link_badges($courseid));
+        $choices = $enabled ? \format_skilltree\awards::badge_choices($courseid) : [];
         $result = [];
         foreach (\format_skilltree\manager::TIERS as $tier) {
             $name = \format_skilltree\awards::badge_option($tier);

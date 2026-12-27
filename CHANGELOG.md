@@ -18,6 +18,7 @@ Fixed
 * Course pages in courses with many sections load faster, because sections that are only on the map are no longer prepared. This also removes a script error in the browser console for teachers.
 * Changes made in the map editor while the map is being saved stay marked as unsaved. Before, they were lost without a warning when the server was slow.
 * The link *Who is working on this skill* is readable in dark mode.
+* Only people who may award badges (`moodle/badges:awardbadge`) can choose the badge of a tier, in the course settings, through web services and when a backup is restored into a course. Before, the right to change the course was enough. Badges that are already linked go on being issued.
 
 ## 2.1.0
 

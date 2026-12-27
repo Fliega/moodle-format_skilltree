@@ -50,12 +50,21 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
     /** @var string Backup ids item name for parked test-out activities. */
     public const TESTOUT_ITEM = 'format_skilltree_testout';
 
+    /** @var string[]|null Badges linked before, by option name, if the person may not link others. */
+    private ?array $linkedbadges = null;
+
     /**
-     * Course level paths.
+     * Course level paths. Also notes the linked badges, because Moodle writes the settings of the format without asking it.
      *
      * @return restore_path_element[]
      */
     protected function define_course_plugin_structure() {
+        global $DB;
+        $courseid = (int) $this->task->get_courseid();
+        if (!\format_skilltree\awards::can_link_badges($courseid, (int) $this->task->get_userid())) {
+            $where = ['courseid' => $courseid, 'format' => 'skilltree', 'sectionid' => 0];
+            $this->linkedbadges = $DB->get_records_menu('course_format_options', $where, '', 'name, value');
+        }
         return [
             new restore_path_element($this->get_namefor('edge'), $this->get_pathfor('/skilltree_edges/skilltree_edge')),
             new restore_path_element($this->get_namefor('point'), $this->get_pathfor('/skilltree_points/skilltree_point')),
@@ -162,7 +171,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
     }
 
     /**
-     * Unlinks tier badges that do not belong to the restored course.
+     * Unlinks tier badges that do not belong to the restored course, and those that the person may not link.
      *
      * Course badges are restored after the course structure, so links to the badges of the original course
      * cannot be mapped; teachers link the restored badges again in the course settings.
@@ -180,8 +189,12 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
                 'name' => $name,
             ]);
             $badgeid = $record ? (int) $record->value : 0;
-            if ($badgeid && !$DB->record_exists('badge', ['id' => $badgeid, 'courseid' => $courseid])) {
-                $DB->set_field('course_format_options', 'value', '0', ['id' => $record->id]);
+            $allowed = $this->linkedbadges === null ? $badgeid : (int) ($this->linkedbadges[$name] ?? 0);
+            if ($allowed && !$DB->record_exists('badge', ['id' => $allowed, 'courseid' => $courseid])) {
+                $allowed = 0;
+            }
+            if ($record && $allowed !== $badgeid) {
+                $DB->set_field('course_format_options', 'value', (string) $allowed, ['id' => $record->id]);
                 \core_courseformat\base::reset_course_cache($courseid);
             }
         }

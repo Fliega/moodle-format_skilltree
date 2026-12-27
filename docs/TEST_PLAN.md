@@ -119,6 +119,10 @@ About 15 minutes.
 - [ ] TP-42 Download as CSV, Excel, ODS and PDF. Names with Chinese, Arabic and Cyrillic letters are complete.
 - [ ] TP-43 **Badge after the tier.** Link a course badge to a tier that learners have already mastered. Run the ad hoc tasks:
   they have the badge, once.
+- [ ] TP-45 **Who may link a badge.** Take the right to award badges in the course from the teachers. The course settings show
+  no badge fields, saving keeps the linked badge, and the next learner who masters the tier gets it. Restore a backup with
+  another linked badge into the course, course settings included: the link stays. (`test_linking_needs_permission`,
+  `test_restore_keeps_linked_badges`)
 - [ ] TP-44 Custom report with the source *Skill progress*, filtered by state. (Behat)
 
 ## Course administration
