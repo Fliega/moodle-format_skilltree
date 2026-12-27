@@ -19,6 +19,8 @@ namespace format_skilltree\graph;
 use cm_info;
 use core_availability\tree;
 use course_modinfo;
+use format_skilltree\progress_store;
+use section_info;
 use stdClass;
 
 defined('MOODLE_INTERNAL') || die();
@@ -32,6 +34,13 @@ require_once($CFG->libdir . '/completionlib.php');
  * A requirement holds the tracked activities (cms), the graded activities that count (items), the lowest grade for them
  * (min, null when completion decides) and the test-out activity, if there is a usable one.
  *
+ * Hiding activities takes nothing away from learners. Once every tracked activity of a skill is hidden, those are listed
+ * (hidden): who has completed them all stays a master, and so does everybody whose stored state says so (stored). Such a
+ * skill no longer locks others (waived), and a hidden test-out activity stays an alternative in restrictions (hiddentestout).
+ *
+ * If nobody has mastered a skill whose activities are all hidden, they are not published yet: they count, and the skill
+ * waits for them.
+ *
  * @package    format_skilltree
  * @author     Fliega
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
@@ -43,11 +52,13 @@ class mastery {
      *
      * @param course_modinfo $modinfo Course module info.
      * @param stdClass[] $nodes Node records keyed by section id.
-     * @return array<int, array> Per section id: cms, items, min and testout.
+     * @return array<int, array> Per section id: cms, items, min, testout, hiddentestout, hidden, stored and waived.
      */
     public static function requirements(course_modinfo $modinfo, array $nodes): array {
         $gradeitems = null;
+        $everyitem = null;
         $result = [];
+        $closed = [];
         foreach ($modinfo->get_section_info_all() as $section) {
             $sectionid = (int) $section->id;
             $node = $nodes[$sectionid] ?? null;
@@ -57,22 +68,110 @@ class mastery {
                 $gradeitems = self::grade_items((int) $modinfo->get_course_id());
             }
             $requirement = [
-                'cms' => array_map(
-                    fn(cm_info $cm): int => (int) $cm->id,
-                    availability_sync::tracked_cms($modinfo, $sectionid)
-                ),
+                'cms' => self::tracked_ids($modinfo, $sectionid),
                 'items' => [],
                 'min' => null,
                 'testout' => $testoutcmid ? self::testout($modinfo, $sectionid, $node, $gradeitems) : null,
+                'hiddentestout' => null,
+                'hidden' => [],
+                'stored' => $testoutcmid && self::is_hidden_activity($modinfo, $testoutcmid, $section),
+                'waived' => false,
             ];
             if ($rule['type'] === 'grade') {
                 $requirement['items'] = self::section_items($modinfo, $sectionid, $gradeitems);
                 // Without a graded activity the grade can never be reached, so completion decides until there is one.
                 $requirement['min'] = $requirement['items'] ? $rule['min'] : null;
+                if (!$requirement['items'] && self::has_hidden_grades($modinfo, $section)) {
+                    $requirement['stored'] = true;
+                    $requirement['waived'] = true;
+                }
+            } else if (!$requirement['cms']) {
+                $requirement['hidden'] = self::tracked_ids($modinfo, $sectionid, true);
+                $requirement['stored'] = $requirement['stored'] || $requirement['hidden'];
+                $requirement['waived'] = (bool) $requirement['hidden'];
+            }
+            if ($testoutcmid && !$requirement['testout']) {
+                $everyitem = $everyitem ?? self::grade_items((int) $modinfo->get_course_id(), true);
+                $requirement['hiddentestout'] = self::testout($modinfo, $sectionid, $node, $everyitem, true);
+            }
+            if ($requirement['waived'] || ($requirement['hiddentestout'] && $section->visible)) {
+                $closed[] = $sectionid;
             }
             $result[$sectionid] = $requirement;
         }
+        foreach (array_diff($closed, self::mastered_by_somebody($closed)) as $sectionid) {
+            $result[$sectionid]['hiddentestout'] = null;
+            if ($result[$sectionid]['waived']) {
+                $result[$sectionid]['cms'] = self::tracked_ids($modinfo, $sectionid, true);
+                $result[$sectionid]['hidden'] = [];
+                $result[$sectionid]['waived'] = false;
+            }
+        }
         return $result;
+    }
+
+    /**
+     * Sections that at least one learner has mastered, from the stored progress.
+     *
+     * @param int[] $sectionids Section ids.
+     * @return int[] Those of them with a master.
+     */
+    protected static function mastered_by_somebody(array $sectionids): array {
+        global $DB;
+        if (!$sectionids) {
+            return [];
+        }
+        [$sql, $params] = $DB->get_in_or_equal($sectionids, SQL_PARAMS_NAMED);
+        return array_map('intval', $DB->get_fieldset_select(
+            progress_store::TABLE,
+            'DISTINCT sectionid',
+            "sectionid {$sql} AND state = :state",
+            $params + ['state' => progress::STATE_MASTERED]
+        ));
+    }
+
+    /**
+     * Ids of the activities of a section that track completion.
+     *
+     * @param course_modinfo $modinfo Course module info.
+     * @param int $sectionid Section id.
+     * @param bool $hidden Whether to list hidden activities as well.
+     * @return int[]
+     */
+    protected static function tracked_ids(course_modinfo $modinfo, int $sectionid, bool $hidden = false): array {
+        $cms = availability_sync::tracked_cms($modinfo, $sectionid, $hidden);
+        return array_map(fn(cm_info $cm): int => (int) $cm->id, $cms);
+    }
+
+    /**
+     * Whether an activity of a visible section is hidden.
+     *
+     * @param course_modinfo $modinfo Course module info.
+     * @param int $cmid Course module id.
+     * @param section_info $section Section of the skill.
+     * @return bool
+     */
+    protected static function is_hidden_activity(course_modinfo $modinfo, int $cmid, section_info $section): bool {
+        $cm = $modinfo->get_cms()[$cmid] ?? null;
+        return $cm && $cm->section == $section->id && !$cm->visible && $section->visible && empty($cm->deletioninprogress);
+    }
+
+    /**
+     * Whether a section has hidden activities with a grade.
+     *
+     * @param course_modinfo $modinfo Course module info.
+     * @param section_info $section Section.
+     * @return bool
+     */
+    protected static function has_hidden_grades(course_modinfo $modinfo, section_info $section): bool {
+        global $DB;
+        foreach (availability_sync::section_cms($modinfo, $section, true) as $cm) {
+            $item = ['itemtype' => 'mod', 'itemmodule' => $cm->modname, 'iteminstance' => $cm->instance];
+            if (!$cm->visible && $section->visible && $DB->record_exists('grade_items', $item)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -82,6 +181,9 @@ class mastery {
      * @return stdClass|null A condition or nested tree, or null when nothing has to be done.
      */
     public static function condition(array $requirement): ?stdClass {
+        if ($requirement['waived']) {
+            return null;
+        }
         if ($requirement['min'] !== null) {
             $conditions = array_map(
                 fn(array $item): stdClass => self::grade_condition($item['id'], $requirement['min']),
@@ -97,10 +199,11 @@ class mastery {
             return null;
         }
         $condition = count($conditions) === 1 ? $conditions[0] : (object) ['op' => tree::OP_AND, 'c' => $conditions];
-        if (!$requirement['testout']) {
+        $testout = $requirement['testout'] ?? $requirement['hiddentestout'];
+        if (!$testout) {
             return $condition;
         }
-        return (object) ['op' => tree::OP_OR, 'c' => [$condition, self::testout_condition($requirement['testout'])]];
+        return (object) ['op' => tree::OP_OR, 'c' => [$condition, self::testout_condition($testout)]];
     }
 
     /**
@@ -147,16 +250,22 @@ class mastery {
      * Usable grade items of the activities of a course: not hidden and with a range of numbers or a scale.
      *
      * @param int $courseid Course id.
+     * @param bool $hidden Whether to list hidden grade items as well.
      * @return array<string, array[]> Items by "module:instance", the main grade first.
      */
-    public static function grade_items(int $courseid): array {
+    public static function grade_items(int $courseid, bool $hidden = false): array {
         global $CFG, $DB;
         require_once($CFG->libdir . '/gradelib.php');
         [$typesql, $params] = $DB->get_in_or_equal([GRADE_TYPE_VALUE, GRADE_TYPE_SCALE], SQL_PARAMS_NAMED);
+        $shown = '';
+        if (!$hidden) {
+            $shown = ' AND hidden <> 1 AND hidden <= :now';
+            $params['now'] = time();
+        }
         $rs = $DB->get_recordset_select(
             'grade_items',
-            "courseid = :courseid AND itemtype = :itemtype AND gradetype {$typesql} AND hidden <> 1 AND hidden <= :now",
-            $params + ['courseid' => $courseid, 'itemtype' => 'mod', 'now' => time()],
+            "courseid = :courseid AND itemtype = :itemtype AND gradetype {$typesql}{$shown}",
+            $params + ['courseid' => $courseid, 'itemtype' => 'mod'],
             'itemnumber, id',
             'id, itemmodule, iteminstance, itemnumber, grademin, grademax, gradepass'
         );
@@ -186,12 +295,8 @@ class mastery {
     protected static function section_items(course_modinfo $modinfo, int $sectionid, array $gradeitems): array {
         $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
         $items = [];
-        foreach ($section ? ($modinfo->get_sections()[$section->section] ?? []) : [] as $cmid) {
-            $cm = $modinfo->get_cm($cmid);
-            // A hidden section hides its activities as well, which says nothing about the single activity.
-            if (empty($cm->deletioninprogress) && ($cm->visible || !$section->visible)) {
-                $items = array_merge($items, $gradeitems[$cm->modname . ':' . $cm->instance] ?? []);
-            }
+        foreach ($section ? availability_sync::section_cms($modinfo, $section) : [] as $cm) {
+            $items = array_merge($items, $gradeitems[$cm->modname . ':' . $cm->instance] ?? []);
         }
         return $items;
     }
@@ -203,15 +308,22 @@ class mastery {
      * @param int $sectionid Section id.
      * @param stdClass $node Node record.
      * @param array $gradeitems Result of grade_items().
+     * @param bool $hidden Whether to look at a hidden activity, and at nothing else.
      * @return array|null cmid, item (null when completion decides), min and expected completion state.
      */
-    protected static function testout(course_modinfo $modinfo, int $sectionid, stdClass $node, array $gradeitems): ?array {
+    protected static function testout(
+        course_modinfo $modinfo,
+        int $sectionid,
+        stdClass $node,
+        array $gradeitems,
+        bool $hidden = false
+    ): ?array {
         $cm = $modinfo->get_cms()[(int) $node->testoutcmid] ?? null;
         $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
         if (!$cm || (int) $cm->section !== $sectionid || !empty($cm->deletioninprogress)) {
             return null;
         }
-        if (!$cm->visible && $section && $section->visible) {
+        if ($hidden ? $cm->visible : (!$cm->visible && $section && $section->visible)) {
             return null;
         }
         $item = $gradeitems[$cm->modname . ':' . $cm->instance][0] ?? null;

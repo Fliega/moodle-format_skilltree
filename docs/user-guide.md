@@ -19,7 +19,8 @@ skill.
 ## Turning an existing course into a map
 
 Switch the course to the format under *Course settings > Course format > Skill tree* and turn editing on. Sections,
-activities, grades and completion stay as they are. As long as most skills are not linked, a start panel offers these
+activities, grades and completion stay as they are. A course that had the format
+before gets its old map back. As long as most skills are not linked, a start panel offers these
 ways to begin:
 
 - **Build it for me** opens Auto-Build. It puts the sections into a path in their order, turns access restrictions between
@@ -99,7 +100,7 @@ When a learner masters a tier, the format records it once, logs the event `\form
 issues the course badge linked to that tier. Badges are linked under *Course settings > Course format > Badge for the
 ... tier*. The list shows the badges of the course. Only active badges are issued, and a learner never receives the same
 badge twice. Learners who mastered the tier before the badge was linked receive it from an ad hoc task shortly
-afterwards. The badge fields appear when course badges are enabled on the site.
+afterwards. The badge fields appear when course badges are enabled on the site and you may award badges in the course.
 
 ## Learner progress overview
 

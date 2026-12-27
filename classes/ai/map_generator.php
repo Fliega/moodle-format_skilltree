@@ -265,8 +265,8 @@ class map_generator {
      * @return string
      */
     protected static function plain($value, int $length): string {
-        $value = is_scalar($value) ? trim(preg_replace('/\s+/u', ' ', strip_tags((string) $value)) ?? '') : '';
-        return \core_text::substr($value, 0, $length);
+        $value = is_scalar($value) ? trim(preg_replace('/\s+/u', ' ', (string) $value) ?? '') : '';
+        return manager::plain_text($value, $length);
     }
 
     /**

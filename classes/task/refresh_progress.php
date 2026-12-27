@@ -54,6 +54,10 @@ class refresh_progress extends \core\task\adhoc_task {
         }
         manager::resync($courseid);
         $count = progress_store::refresh_course($course);
+        // Restrictions depend on whether somebody has mastered a hidden skill, which may be known only now.
+        if (manager::resync($courseid)) {
+            progress_store::refresh_course($course);
+        }
         mtrace("Refreshed the skill progress of {$count} learners in course {$courseid}.");
     }
 }

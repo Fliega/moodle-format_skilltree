@@ -26,7 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'format_skilltree';
-$plugin->version = 2026122600;
+$plugin->version = 2026122701;
 $plugin->requires = 2024100700;
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '2.1.0';
+$plugin->release = '2.1.1';

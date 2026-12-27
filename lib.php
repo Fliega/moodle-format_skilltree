@@ -248,12 +248,21 @@ class format_skilltree extends core_courseformat\base {
                 'default' => (int) ($config->syncavailability ?? 1),
                 'type' => PARAM_BOOL,
             ],
+            'countsubsections' => [
+                'default' => 1,
+                'type' => PARAM_BOOL,
+            ],
         ];
         foreach (\format_skilltree\manager::TIERS as $tier) {
             $options[\format_skilltree\awards::badge_option($tier)] = ['default' => 0, 'type' => PARAM_INT];
         }
         if (!$foreditform) {
             return $options;
+        }
+        $courseid = (int) $this->get_courseid();
+        $manager = \format_skilltree\manager::class;
+        if ($courseid && !$manager::is_skilltree_course($courseid) && $manager::left_out_subsections($courseid)) {
+            $options['countsubsections']['default'] = 0;
         }
 
         $yesno = [0 => new lang_string('no'), 1 => new lang_string('yes')];
@@ -263,6 +272,7 @@ class format_skilltree extends core_courseformat\base {
             'mapskin' => ['element_type' => 'select', 'element_attributes' => [self::get_skin_options()]],
             'pinhub' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
             'syncavailability' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
+            'countsubsections' => ['element_type' => 'select', 'element_attributes' => [$yesno]],
         ];
         $result = [];
         foreach ($options as $name => $option) {
@@ -325,7 +335,7 @@ class format_skilltree extends core_courseformat\base {
     }
 
     /**
-     * Saves course options; when a course switches to this format, builds the map from its restrictions.
+     * Saves course options; when a course switches to this format, prepares its map.
      *
      * @param stdClass|array $data Submitted course data.
      * @param stdClass|null $oldcourse Course before the change, null for a new course.
@@ -342,9 +352,24 @@ class format_skilltree extends core_courseformat\base {
                 }
             }
         }
+        $courseid = (int) $this->get_courseid();
+        if ($courseid && !\format_skilltree\awards::can_link_badges($courseid)) {
+            foreach (\format_skilltree\manager::TIERS as $tier) {
+                $name = \format_skilltree\awards::badge_option($tier);
+                $data[$name] = $before[$name] ?? 0;
+            }
+        }
+        $isnew = $oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree';
+        if ($isnew && !isset($data['countsubsections'])) {
+            $data['countsubsections'] = (int) !\format_skilltree\manager::left_out_subsections($courseid);
+        }
         $changed = $this->update_format_options($data);
-        if ($oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree') {
-            \format_skilltree\manager::import_from_availability((int) $this->get_courseid());
+        if ($isnew) {
+            \format_skilltree\manager::start_map($courseid);
+        } else if ($before && $before['countsubsections'] != $this->get_format_options()['countsubsections']) {
+            \format_skilltree\manager::remember_subsections($courseid);
+            \format_skilltree\manager::resync($courseid);
+            \format_skilltree\progress_store::queue_course_refresh($courseid);
         }
         $templateid = (int) ($data[self::TEMPLATE_FIELD] ?? 0);
         if ($oldcourse === null && $templateid && $this->get_courseid()) {
@@ -358,7 +383,7 @@ class format_skilltree extends core_courseformat\base {
     /**
      * Course settings fields that link a course badge to each tier.
      *
-     * The fields are hidden when course badges are disabled on the site.
+     * The fields are hidden when course badges are disabled on the site, and from people who may not award badges.
      *
      * @param array $options Course format options with their defaults.
      * @return array
@@ -366,7 +391,9 @@ class format_skilltree extends core_courseformat\base {
     protected function badge_format_options(array $options): array {
         global $CFG;
         $enabled = !empty($CFG->enablebadges) && !empty($CFG->badges_allowcoursebadges);
-        $choices = $enabled ? \format_skilltree\awards::badge_choices((int) $this->get_courseid()) : [];
+        $courseid = (int) $this->get_courseid();
+        $enabled = $enabled && (!$courseid || \format_skilltree\awards::can_link_badges($courseid));
+        $choices = $enabled ? \format_skilltree\awards::badge_choices($courseid) : [];
         $result = [];
         foreach (\format_skilltree\manager::TIERS as $tier) {
             $name = \format_skilltree\awards::badge_option($tier);

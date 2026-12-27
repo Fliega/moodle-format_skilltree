@@ -145,5 +145,51 @@ function xmldb_format_skilltree_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026122600, 'format', 'skilltree');
     }
 
+    if ($oldversion < 2026122701) {
+        $table = new xmldb_table('format_skilltree_nodes');
+        $fields = [
+            new xmldb_field('syncblock', XMLDB_TYPE_TEXT, null, null, null, null, null, 'testoutmingrade'),
+            new xmldb_field('countsubsections', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'syncblock'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        // Rows of deleted courses and sections.
+        foreach (['nodes', 'edges', 'progress', 'awards', 'xpimport'] as $name) {
+            $name = 'format_skilltree_' . $name;
+            $DB->delete_records_select($name, "NOT EXISTS (SELECT 1 FROM {course} c WHERE c.id = {{$name}}.courseid)");
+        }
+        \format_skilltree\manager::delete_orphans();
+        // The restrictions written so far are kept with the skills as well, see availability_sync::store_block().
+        $blocks = $DB->get_recordset_select(
+            'course_format_options',
+            'format = :format AND name = :name AND sectionid <> 0 AND '
+                . $DB->sql_isnotempty('course_format_options', 'value', true, true),
+            ['format' => 'skilltree', 'name' => 'skilltreesync'],
+            '',
+            'id, sectionid, value'
+        );
+        foreach ($blocks as $block) {
+            $DB->set_field('format_skilltree_nodes', 'syncblock', $block->value, ['sectionid' => $block->sectionid]);
+        }
+        $blocks->close();
+        // Activities in subsections have not counted so far. Courses that have some keep it like that, so nobody loses a skill.
+        $without = \format_skilltree\manager::courses_with_subsections();
+        foreach ($DB->get_fieldset_select('course', 'id', 'format = ?', ['skilltree']) as $courseid) {
+            $option = ['courseid' => $courseid, 'format' => 'skilltree', 'sectionid' => 0, 'name' => 'countsubsections'];
+            if (!$DB->record_exists('course_format_options', $option)) {
+                $value = (int) !in_array((int) $courseid, $without, true);
+                $DB->insert_record('course_format_options', $option + ['value' => $value]);
+                $DB->set_field('format_skilltree_nodes', 'countsubsections', $value, ['courseid' => $courseid]);
+            }
+            // Hidden activities do not count any more; the background task measures the learners again.
+            \format_skilltree\manager::purge_cache((int) $courseid);
+            \format_skilltree\progress_store::queue_course_refresh((int) $courseid);
+        }
+        upgrade_plugin_savepoint(true, 2026122701, 'format', 'skilltree');
+    }
+
     return true;
 }

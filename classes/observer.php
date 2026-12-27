@@ -26,6 +26,8 @@
 namespace format_skilltree;
 
 use core\event\base;
+use core\event\course_deleted;
+use core\event\course_reset_ended;
 use core\event\course_section_deleted;
 
 /**
@@ -37,6 +39,9 @@ use core\event\course_section_deleted;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class observer {
+    /** @var array Options of a course reset that remove what learners have reached. */
+    private const RESET_OPTIONS = ['reset_completion' => 1, 'reset_gradebook_grades' => 1, 'reset_gradebook_items' => 1];
+
     /**
      * Removes the node and links of a deleted section.
      *
@@ -47,6 +52,26 @@ class observer {
         if (manager::is_skilltree_course((int) $event->courseid)) {
             progress_store::queue_course_refresh((int) $event->courseid);
         }
+    }
+
+    /**
+     * Hidden or shown sections: measures the learners again.
+     *
+     * @param base $event The event.
+     */
+    public static function section_updated(base $event): void {
+        if (manager::is_skilltree_course((int) $event->courseid)) {
+            progress_store::queue_course_refresh((int) $event->courseid);
+        }
+    }
+
+    /**
+     * Deletes what is left of a course that had another format in the end.
+     *
+     * @param course_deleted $event The event.
+     */
+    public static function course_deleted(course_deleted $event): void {
+        manager::delete_course_data((int) $event->objectid);
     }
 
     /**
@@ -120,6 +145,27 @@ class observer {
     public static function learners_changed(base $event): void {
         $courseid = (int) $event->courseid;
         if ($courseid && $courseid !== SITEID && manager::is_skilltree_course($courseid)) {
+            progress_store::queue_course_refresh($courseid);
+        }
+    }
+
+    /**
+     * Measures the learners again after a course reset, and lets them earn the tiers again when their completions are gone.
+     *
+     * The stored progress goes with the completions or grades, because it keeps skills whose activities were hidden.
+     *
+     * @param course_reset_ended $event The event.
+     */
+    public static function course_reset(course_reset_ended $event): void {
+        $courseid = (int) $event->courseid;
+        $options = $event->other['reset_options'] ?? [];
+        if (!empty($options['reset_completion'])) {
+            awards::delete_course_awards($courseid);
+        }
+        if (array_filter(array_intersect_key($options, self::RESET_OPTIONS))) {
+            progress_store::delete_course($courseid);
+        }
+        if (manager::is_skilltree_course($courseid)) {
             progress_store::queue_course_refresh($courseid);
         }
     }

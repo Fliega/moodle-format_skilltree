@@ -106,8 +106,25 @@ are read and drawn as links.
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 2.1.0 (stable) |
+| Release | 2.1.1 (stable) |
 | Dependencies | None. Works with the Level Up XP block (`block_xp`) when it is installed. |
+
+## Quality
+
+Figures of version 2.1.1 on Moodle 5.3:
+
+| What | How much |
+| --- | --- |
+| Unit tests | 146 tests with 1,684 checks, on PostgreSQL and MariaDB, and on Moodle 4.5 |
+| Browser tests | 17 scenarios with 229 steps in Chrome, with accessibility checks of the editor and the three looks |
+| Trial with realistic data | 300 learners in 6 groups and 24 skills; states, points and tiers compared with separate database queries, no difference |
+| Large courses | Courses with 1, 50 and 150 sections, 0.2 seconds for the page of a learner |
+| Other formats | Switched to topics, weeks, social and single activity and back without loss |
+| Upgrade | From 2.1.0 with 300 learners: nobody lost a skill, points, a tier or an open section |
+
+The import was tried with version 21.1 of the Level Up XP block. The Moodle App itself was not used; the content for it was
+checked on the server. The figures do not replace a trial on your own site. The [test plan](docs/TEST_PLAN.md) describes
+how to repeat the tests.
 
 ## Installation
 
@@ -121,7 +138,7 @@ are read and drawn as links.
 ## Configuration
 
 Site defaults are under *Site administration > Plugins > Course formats > Skill tree*. Teachers can change the first
-five in the course settings.
+six in the course settings.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
@@ -130,15 +147,24 @@ five in the course settings.
 | Map look | Cards | Cards, metro or night sky. Applies to learners; the editor always shows cards. |
 | Pin the course hub | Yes | Shows section 0 as a banner above the map instead of as a skill |
 | Enforce prerequisites as access restrictions | Yes | Copies prerequisite links into the access restrictions of the sections |
+| Activities in subsections count | Yes | Tracked activities in a subsection belong to the skill that holds it. Course setting only. |
 | Days before a learner counts as stuck | 14 | Used by the learner progress overview. Site setting only. |
 | Syllabus helper | Yes | Appears only when an AI provider for generating text is enabled on the site. Site setting only. |
 
 When course badges are enabled on the site, the course settings also contain *Badge for the ... tier* for each tier.
+These fields need the permission to award badges in the course (`moodle/badges:awardbadge`). Teachers have it by default.
 
 ## Prerequisites and mastery
 
-By default a skill is mastered when all its activities with completion tracking are complete. A minimum grade can be set
-instead, which every graded activity of the skill has to reach; grades that are hidden from the learner do not count until
+By default a skill is mastered when all its activities with completion tracking are complete. The course setting
+*Activities in subsections count* decides whether those in its subsections belong to it. It is on in new courses, and off
+in courses that had such activities before version 2.1.1.
+
+Hidden activities do not count while others in the skill are visible, and hiding one does not take a mastered skill away. If
+all activities of a skill are hidden, it depends on whether a learner has mastered it: if so, it no longer holds up a tier or
+the skills behind it. If nobody has, the activities are treated as not published yet, and tier and next skills wait for them.
+
+A minimum grade can be set instead, which every graded activity of the skill has to reach; grades that are hidden from the learner do not count until
 they are released. If **Allow testing out** is on for a skill, passing the chosen activity masters the whole skill and
 completes its other tracked activities.
 
@@ -189,6 +215,15 @@ Importing points from the Level Up XP block also requires `block/xp:viewreport`,
 - Template files contain no user, course or section ids. Every value is checked on import.
 - With separate groups, teachers who cannot access all groups see only their own groups in the progress overview.
 
+## Other formats and course reset
+
+A course that is switched to another format keeps its map in the database and shows it again when it returns. Moodle itself
+deletes the settings of the format, such as the layout, the look and the badges of the tiers; set them again. Only
+*Activities in subsections count* comes back by itself. The
+restrictions written by enforced links stay in the sections while another format is used.
+
+A reset that deletes the completion data also deletes the mastered tiers. Imported points stay.
+
 ## Backup and restore
 
 Skills and links are part of every course backup, with or without user data. On restore, duplication and import they are
@@ -227,6 +262,7 @@ library and the custom report.
 - Questions, bug reports and feature requests: [SUPPORT.md](SUPPORT.md)
 - Security problems: [SECURITY.md](SECURITY.md)
 - Development and pull requests: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Tests: [test plan](docs/TEST_PLAN.md)
 - Version history: [CHANGELOG.md](CHANGELOG.md)
 
 ## License

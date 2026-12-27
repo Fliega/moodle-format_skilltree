@@ -94,6 +94,7 @@ class Editor {
         this.drag = null;
         this.suppressClick = false;
         this.dirty = false;
+        this.changes = 0;
         this.typeLabels = {};
         this.linkMode = false;
         this.rubber = null;
@@ -1179,6 +1180,7 @@ class Editor {
      */
     markDirty() {
         this.dirty = true;
+        this.changes++;
         this.root.querySelector('[data-region="st-dirty"]').hidden = false;
         this.settleIssues().catch(Notification.exception);
     }
@@ -1293,6 +1295,7 @@ class Editor {
         const pending = new Pending('format_skilltree/editor:save');
         const button = this.root.querySelector('[data-action="st-save"]');
         button.disabled = true;
+        const changes = this.changes;
         try {
             const nodes = [...this.nodes.values()].map((node) => ({
                 sectionid: parseInt(node.id, 10),
@@ -1313,18 +1316,20 @@ class Editor {
                 syncavailability: edge.sync,
             }));
             const calls = [{methodname: 'format_skilltree_save_graph', args: {courseid: this.courseid, nodes, edges}}];
-            const renamed = [...this.nodes.values()].filter((node) => node.name !== node.savedName);
+            const renamed = [...this.nodes.values()].filter((node) => node.name !== node.savedName)
+                .map((node) => ({node, id: node.id, name: node.name}));
             renamed.forEach((node) => calls.push({
                 methodname: 'core_update_inplace_editable',
                 args: {component: 'format_skilltree', itemtype: 'sectionname', itemid: parseInt(node.id, 10), value: node.name},
             }));
             const results = await Promise.all(Ajax.call(calls).map((call) => Promise.resolve(call)));
-            renamed.forEach((node) => {
-                node.savedName = node.name;
+            renamed.forEach(({node, name}) => {
+                node.savedName = name;
             });
             await this.showIssues(results[0].issues);
-            this.dirty = false;
-            this.root.querySelector('[data-region="st-dirty"]').hidden = true;
+            // Changes made while a slow server was saving are still unsaved.
+            this.dirty = this.changes !== changes;
+            this.root.querySelector('[data-region="st-dirty"]').hidden = !this.dirty;
             const text = await getString('saved', 'format_skilltree');
             addToast(text);
             this.viewer.announce(text);

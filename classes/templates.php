@@ -154,8 +154,8 @@ class templates {
      * @throws moodle_exception When the name is empty or the map has no skills.
      */
     public static function save(int $courseid, string $name, string $description, int $userid): int {
-        $name = \core_text::substr(trim(clean_param($name, PARAM_TEXT)), 0, self::MAX_NAME);
-        $description = \core_text::substr(trim(clean_param($description, PARAM_TEXT)), 0, self::MAX_DESCRIPTION);
+        $name = manager::plain_text($name, self::MAX_NAME);
+        $description = manager::plain_text($description, self::MAX_DESCRIPTION);
         if ($name === '') {
             throw new moodle_exception('templatenamerequired', 'format_skilltree');
         }
@@ -251,12 +251,8 @@ class templates {
         if ((int) ($file['version'] ?? 0) > self::DATA_VERSION) {
             throw new moodle_exception('templateimportversion', 'format_skilltree');
         }
-        $name = \core_text::substr(trim(clean_param((string) ($file['name'] ?? ''), PARAM_TEXT)), 0, self::MAX_NAME);
-        $description = \core_text::substr(
-            trim(clean_param((string) ($file['description'] ?? ''), PARAM_TEXT)),
-            0,
-            self::MAX_DESCRIPTION
-        );
+        $name = manager::plain_text((string) ($file['name'] ?? ''), self::MAX_NAME);
+        $description = manager::plain_text((string) ($file['description'] ?? ''), self::MAX_DESCRIPTION);
         if ($name === '') {
             throw new moodle_exception('templatenamerequired', 'format_skilltree');
         }
@@ -294,7 +290,7 @@ class templates {
         ]);
         $name = is_scalar($skill['name'] ?? null) ? (string) $skill['name'] : '';
         return [
-            'name' => \core_text::substr(trim(clean_param($name, PARAM_TEXT)), 0, 255),
+            'name' => manager::plain_text($name, 255),
             'posx' => (int) $node->posx,
             'posy' => (int) $node->posy,
             'nodetier' => (string) $node->nodetier,
@@ -398,7 +394,7 @@ class templates {
         foreach ($data['skills'] as $i => $skill) {
             $section = $sections[$i];
             $sectionids[$i] = (int) $section->id;
-            $name = \core_text::substr(trim(clean_param((string) ($skill['name'] ?? ''), PARAM_TEXT)), 0, 255);
+            $name = manager::plain_text((string) ($skill['name'] ?? ''), 255);
             if ($name !== '' && (string) $section->name === '') {
                 $DB->set_field('course_sections', 'name', $name, ['id' => $section->id]);
             }

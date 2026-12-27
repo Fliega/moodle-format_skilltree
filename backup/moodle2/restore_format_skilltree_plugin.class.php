@@ -50,12 +50,21 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
     /** @var string Backup ids item name for parked test-out activities. */
     public const TESTOUT_ITEM = 'format_skilltree_testout';
 
+    /** @var string[]|null Badges linked before, by option name, if the person may not link others. */
+    private ?array $linkedbadges = null;
+
     /**
-     * Course level paths.
+     * Course level paths. Also notes the linked badges, because Moodle writes the settings of the format without asking it.
      *
      * @return restore_path_element[]
      */
     protected function define_course_plugin_structure() {
+        global $DB;
+        $courseid = (int) $this->task->get_courseid();
+        if (!\format_skilltree\awards::can_link_badges($courseid, (int) $this->task->get_userid())) {
+            $where = ['courseid' => $courseid, 'format' => 'skilltree', 'sectionid' => 0];
+            $this->linkedbadges = $DB->get_records_menu('course_format_options', $where, '', 'name, value');
+        }
         return [
             new restore_path_element($this->get_namefor('edge'), $this->get_pathfor('/skilltree_edges/skilltree_edge')),
             new restore_path_element($this->get_namefor('point'), $this->get_pathfor('/skilltree_points/skilltree_point')),
@@ -95,6 +104,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             'issidequest' => empty($data->issidequest) ? 0 : 1,
             'testoutcmid' => null,
             'testoutmingrade' => null,
+            'countsubsections' => empty($data->countsubsections) ? 0 : 1,
             'timecreated' => (int) $data->timecreated,
             'timemodified' => (int) $data->timemodified,
         ];
@@ -155,12 +165,13 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
         $this->restore_testouts($courseid);
         $this->remap_sync_blocks($courseid);
         $this->clear_foreign_badges($courseid);
+        $this->keep_old_subsections($courseid);
         manager::purge_cache($courseid);
         manager::ensure_nodes($courseid);
     }
 
     /**
-     * Unlinks tier badges that do not belong to the restored course.
+     * Unlinks tier badges that do not belong to the restored course, and those that the person may not link.
      *
      * Course badges are restored after the course structure, so links to the badges of the original course
      * cannot be mapped; teachers link the restored badges again in the course settings.
@@ -178,8 +189,12 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
                 'name' => $name,
             ]);
             $badgeid = $record ? (int) $record->value : 0;
-            if ($badgeid && !$DB->record_exists('badge', ['id' => $badgeid, 'courseid' => $courseid])) {
-                $DB->set_field('course_format_options', 'value', '0', ['id' => $record->id]);
+            $allowed = $this->linkedbadges === null ? $badgeid : (int) ($this->linkedbadges[$name] ?? 0);
+            if ($allowed && !$DB->record_exists('badge', ['id' => $allowed, 'courseid' => $courseid])) {
+                $allowed = 0;
+            }
+            if ($record && $allowed !== $badgeid) {
+                $DB->set_field('course_format_options', 'value', (string) $allowed, ['id' => $record->id]);
                 \core_courseformat\base::reset_course_cache($courseid);
             }
         }
@@ -275,7 +290,27 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
             if ($value !== $record->value) {
                 $DB->set_field('course_format_options', 'value', $value, ['id' => $record->id]);
             }
+            $DB->set_field('format_skilltree_nodes', 'syncblock', $value, ['sectionid' => $record->sectionid]);
         }
+    }
+
+    /**
+     * Leaves activities in subsections out if the backup is from a version without this setting.
+     *
+     * The settings of an existing course stay as they are, unless the restore replaces them.
+     *
+     * @param int $courseid Course id.
+     */
+    protected function keep_old_subsections(int $courseid): void {
+        global $DB;
+        $isnew = $this->task->get_target() == backup::TARGET_NEW_COURSE;
+        $replaced = $isnew || ($this->task->setting_exists('overwrite_conf') && $this->get_setting_value('overwrite_conf'));
+        if ($replaced && manager::left_out_subsections($courseid)) {
+            $where = ['courseid' => $courseid, 'format' => 'skilltree', 'sectionid' => 0, 'name' => 'countsubsections'];
+            $DB->set_field('course_format_options', 'value', '0', $where);
+            \core_courseformat\base::reset_course_cache($courseid);
+        }
+        manager::remember_subsections($courseid);
     }
 
     /**

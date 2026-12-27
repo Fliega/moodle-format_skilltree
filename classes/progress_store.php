@@ -89,8 +89,7 @@ class progress_store {
             $states = progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
         }
         if (self::is_learner($course, $userid)) {
-            $existing = self::existing_rows((int) $course->id, [$userid]);
-            self::save((int) $course->id, $userid, self::skill_sections($course, $graph), $states, $existing[$userid] ?? []);
+            self::save_locked((int) $course->id, $userid, self::skill_sections($course, $graph), $states);
         } else {
             self::delete_user((int) $course->id, $userid);
         }
@@ -129,7 +128,12 @@ class progress_store {
                 if (testout::complete_skills($course, $userid, $states[$userid] ?? [])) {
                     $states[$userid] = progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
                 }
-                self::save($courseid, $userid, $sectionids, $states[$userid] ?? [], $existing[$userid] ?? []);
+                $rows = $existing[$userid] ?? [];
+                if (array_diff($sectionids, array_keys($rows))) {
+                    self::save_locked($courseid, $userid, $sectionids, $states[$userid] ?? []);
+                } else {
+                    self::save($courseid, $userid, $sectionids, $states[$userid] ?? [], $rows);
+                }
             }
         }
         return count($userids);
@@ -162,6 +166,20 @@ class progress_store {
         }
         $rs->close();
         return $result;
+    }
+
+    /**
+     * Writes the rows of one learner while no other request inserts rows of the same learner.
+     *
+     * @param int $courseid Course id.
+     * @param int $userid Learner id.
+     * @param int[] $sectionids Skill section ids.
+     * @param array $states States per section id.
+     */
+    protected static function save_locked(int $courseid, int $userid, array $sectionids, array $states): void {
+        manager::with_lock("learner_{$courseid}_{$userid}", function () use ($courseid, $userid, $sectionids, $states): void {
+            self::save($courseid, $userid, $sectionids, $states, self::existing_rows($courseid, [$userid])[$userid] ?? []);
+        });
     }
 
     /**

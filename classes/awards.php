@@ -30,6 +30,11 @@ use format_skilltree\event\tier_mastered;
 use format_skilltree\graph\progress;
 use stdClass;
 
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/course/lib.php');
+
 /**
  * Records earned tiers, fires the tier mastered event and issues the course badge linked to the tier.
  *
@@ -92,6 +97,8 @@ class awards {
     public static function mastered_tiers(array $tiersections, array $states): array {
         $result = [];
         foreach ($tiersections as $tier => $sectionids) {
+            // Skills whose activities were all hidden after somebody had mastered them: the others decide.
+            $sectionids = array_filter($sectionids, fn(int $sectionid): bool => empty($states[$sectionid]['waived']));
             $all = true;
             foreach ($sectionids as $sectionid) {
                 $all = $all && !empty($states[$sectionid]['mastered']);
@@ -122,20 +129,23 @@ class awards {
             return [];
         }
         $states = $states ?? progress::get_states($course, $userid, $graph['nodes'], $graph['edges']);
-        $earned = $DB->get_records_menu(
-            'format_skilltree_awards',
-            ['courseid' => $course->id, 'userid' => $userid],
-            '',
-            'tier, id'
-        );
-        $new = array_values(array_diff(self::mastered_tiers($tiersections, $states), array_keys($earned)));
-        foreach ($new as $tier) {
-            $id = $DB->insert_record('format_skilltree_awards', (object) [
-                'courseid' => (int) $course->id,
-                'userid' => $userid,
-                'tier' => $tier,
-                'timeawarded' => time(),
-            ]);
+        $mastered = self::mastered_tiers($tiersections, $states);
+        if (!array_diff($mastered, array_keys(self::get_user_awards((int) $course->id, $userid)))) {
+            return [];
+        }
+        $new = manager::with_lock("award_{$course->id}_{$userid}", function () use ($DB, $course, $userid, $mastered): array {
+            $ids = [];
+            foreach (array_diff($mastered, array_keys(self::get_user_awards((int) $course->id, $userid))) as $tier) {
+                $ids[$tier] = $DB->insert_record('format_skilltree_awards', (object) [
+                    'courseid' => (int) $course->id,
+                    'userid' => $userid,
+                    'tier' => $tier,
+                    'timeawarded' => time(),
+                ]);
+            }
+            return $ids;
+        });
+        foreach ($new as $tier => $id) {
             tier_mastered::create([
                 'context' => context_course::instance($course->id),
                 'objectid' => $id,
@@ -144,7 +154,7 @@ class awards {
             ])->trigger();
             self::issue_badge($course, $tier, $userid);
         }
-        return $new;
+        return array_keys($new);
     }
 
     /**
@@ -223,6 +233,17 @@ class awards {
         }
         $badge->issue($userid);
         return true;
+    }
+
+    /**
+     * Whether somebody may decide which badge a tier has. A link awards the badge, so it takes that permission.
+     *
+     * @param int $courseid Course id.
+     * @param int|null $userid User id, null for the current user.
+     * @return bool
+     */
+    public static function can_link_badges(int $courseid, ?int $userid = null): bool {
+        return has_capability('moodle/badges:awardbadge', context_course::instance($courseid), $userid);
     }
 
     /**

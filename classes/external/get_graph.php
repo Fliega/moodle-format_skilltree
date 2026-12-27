@@ -176,7 +176,7 @@ class get_graph extends external_api {
             'nodes' => new external_multiple_structure(new external_single_structure([
                 'sectionid' => new external_value(PARAM_INT, 'Section id'),
                 'sectionnum' => new external_value(PARAM_INT, 'Section number'),
-                'name' => new external_value(PARAM_TEXT, 'Section name'),
+                'name' => new external_value(PARAM_RAW, 'Section name, formatted'),
                 'visible' => new external_value(PARAM_BOOL, 'Whether the section is visible to learners'),
                 'uservisible' => new external_value(PARAM_BOOL, 'Whether the user can open the section'),
                 'posx' => new external_value(PARAM_INT, 'Horizontal position in pixels'),

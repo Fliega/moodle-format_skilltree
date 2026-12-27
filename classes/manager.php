@@ -33,6 +33,11 @@ use format_skilltree\graph\layout_engine;
 use moodle_exception;
 use stdClass;
 
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/course/lib.php');
+
 /**
  * Entry point for reading and changing the nodes and edges of a course.
  *
@@ -63,6 +68,102 @@ class manager {
     public static function is_skilltree_course(int $courseid): bool {
         global $DB;
         return $DB->get_field('course', 'format', ['id' => $courseid]) === 'skilltree';
+    }
+
+    /**
+     * Course record as stored.
+     *
+     * While the settings of a course are saved, get_course() still returns the record from before, with the old format.
+     *
+     * @param int $courseid Course id.
+     * @return stdClass
+     */
+    protected static function stored_course(int $courseid): stdClass {
+        global $DB;
+        return $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
+    }
+
+    /**
+     * Whether activities in subsections count for the skill that holds the subsection.
+     *
+     * @param int $courseid Course id.
+     * @return bool
+     */
+    public static function counts_subsections(int $courseid): bool {
+        $format = course_get_format((object) ['id' => $courseid, 'format' => 'skilltree']);
+        return !empty($format->get_format_options()['countsubsections']);
+    }
+
+    /**
+     * Courses with activities in subsections that could decide about a skill: tracked or graded ones.
+     *
+     * @param int $courseid Course id, 0 for all courses that use this format.
+     * @return int[] Course ids.
+     */
+    public static function courses_with_subsections(int $courseid = 0): array {
+        global $DB;
+        return array_map('intval', $DB->get_fieldset_sql(
+            "SELECT DISTINCT c.id
+               FROM {course} c
+               JOIN {course_sections} s ON s.course = c.id AND s.component = :component
+               JOIN {course_modules} cm ON cm.section = s.id
+               JOIN {modules} m ON m.id = cm.module
+              WHERE " . ($courseid ? 'c.id = :courseid' : 'c.format = :format') . "
+                    AND (cm.completion <> 0 OR EXISTS (
+                        SELECT 1
+                          FROM {grade_items} gi
+                         WHERE gi.courseid = c.id AND gi.itemtype = :itemtype AND gi.itemmodule = m.name
+                               AND gi.iteminstance = cm.instance
+                    ))",
+            ['component' => 'mod_subsection', 'itemtype' => 'mod']
+                + ($courseid ? ['courseid' => $courseid] : ['format' => 'skilltree'])
+        ));
+    }
+
+    /**
+     * Whether a course that comes back to this format had left out its subsections, so that nobody loses a skill.
+     *
+     * Moodle deletes the settings of a format when a course leaves it, so the nodes keep a copy of this one.
+     *
+     * @param int $courseid Course id.
+     * @return bool
+     */
+    public static function left_out_subsections(int $courseid): bool {
+        global $DB;
+        $where = ['courseid' => $courseid];
+        return $DB->record_exists('format_skilltree_nodes', $where)
+            && !$DB->record_exists('format_skilltree_nodes', $where + ['countsubsections' => 1])
+            && self::courses_with_subsections($courseid);
+    }
+
+    /**
+     * Copies the setting for subsections into the nodes, see left_out_subsections().
+     *
+     * @param int $courseid Course id.
+     */
+    public static function remember_subsections(int $courseid): void {
+        global $DB;
+        $value = (int) self::counts_subsections($courseid);
+        $DB->set_field('format_skilltree_nodes', 'countsubsections', $value, ['courseid' => $courseid]);
+    }
+
+    /**
+     * Deletes nodes and links whose section is gone, which happens when a restore empties a course.
+     *
+     * @param int $courseid Course id, 0 for all courses.
+     */
+    public static function delete_orphans(int $courseid = 0): void {
+        global $DB;
+        $where = $courseid ? 'courseid = :courseid AND ' : '';
+        $params = $courseid ? ['courseid' => $courseid] : [];
+        $gone = "NOT EXISTS (SELECT 1 FROM {course_sections} s WHERE s.id = %s)";
+        foreach (['nodes' => ['sectionid'], 'edges' => ['fromsectionid', 'tosectionid']] as $table => $fields) {
+            foreach ($fields as $field) {
+                $name = 'format_skilltree_' . $table;
+                $select = $where . sprintf($gone, '{' . $name . '}.' . $field);
+                $DB->delete_records_select($name, $select, $params);
+            }
+        }
     }
 
     /**
@@ -106,7 +207,6 @@ class manager {
      */
     public static function add_skills(int $courseid, array $skills, array $links): array {
         global $CFG, $DB;
-        require_once($CFG->dirroot . '/course/lib.php');
         $course = get_course($courseid);
         $format = course_get_format($course);
         // Moodle 5.1 removed the limit on the number of sections.
@@ -128,7 +228,7 @@ class manager {
         $nodes = [];
         foreach ($skills as $i => $skill) {
             $section = course_create_section($courseid);
-            $name = \core_text::substr(trim(clean_param((string) $skill['name'], PARAM_TEXT)), 0, 255);
+            $name = self::plain_text((string) $skill['name'], 255);
             $summary = \core_text::substr(trim((string) ($skill['summary'] ?? '')), 0, 1000);
             course_update_section($course, $section, [
                 'name' => $name,
@@ -205,22 +305,77 @@ class manager {
     }
 
     /**
+     * Cleans a name or a short text without losing the rest of it after a "less than" sign, as in "p<0.05".
+     *
+     * @param string $text Text as typed or read from a file.
+     * @param int $length Longest length.
+     * @return string
+     */
+    public static function plain_text(string $text, int $length): string {
+        $text = preg_replace('/<(?=[^a-z\/!?\s])/i', '< ', $text) ?? $text;
+        return \core_text::substr(trim(clean_param($text, PARAM_TEXT)), 0, $length);
+    }
+
+    /**
+     * Runs work that inserts rows which only one request may insert, such as two pages opened at the same moment.
+     *
+     * @param string $name What is locked.
+     * @param callable $work Work to do; it has to read again what is stored.
+     * @return mixed Result of the work.
+     */
+    public static function with_lock(string $name, callable $work) {
+        $lock = \core\lock\lock_config::get_lock_factory('format_skilltree')->get_lock($name, 10);
+        try {
+            return $work();
+        } finally {
+            if ($lock) {
+                $lock->release();
+            }
+        }
+    }
+
+    /**
      * Creates nodes for sections that have none, placed by the automatic layout.
      *
      * @param int $courseid Course id.
      * @return int Number of nodes created.
      */
     public static function ensure_nodes(int $courseid): int {
+        if (!self::sections_without_node($courseid)) {
+            return 0;
+        }
+        return self::with_lock('nodes_' . $courseid, fn(): int => self::create_nodes($courseid));
+    }
+
+    /**
+     * Sections of a course that have no node yet.
+     *
+     * @param int $courseid Course id.
+     * @return int[] Section ids.
+     */
+    protected static function sections_without_node(int $courseid): array {
         global $DB;
-        $sectionids = self::section_ids($courseid);
         $existing = $DB->get_records_menu('format_skilltree_nodes', ['courseid' => $courseid], '', 'sectionid, id');
-        $new = array_diff($sectionids, array_map('intval', array_keys($existing)));
+        return array_diff(self::section_ids($courseid), array_map('intval', array_keys($existing)));
+    }
+
+    /**
+     * Does the work of ensure_nodes() while the lock is held.
+     *
+     * @param int $courseid Course id.
+     * @return int Number of nodes created.
+     */
+    protected static function create_nodes(int $courseid): int {
+        global $DB;
+        $new = self::sections_without_node($courseid);
         if (!$new) {
             return 0;
         }
+        $sectionids = self::section_ids($courseid);
         $links = self::links($DB->get_records('format_skilltree_edges', ['courseid' => $courseid]));
         $positions = layout_engine::auto_layout($sectionids, $links, self::tree_mode($courseid));
         $now = time();
+        $subsections = (int) self::counts_subsections($courseid);
         foreach ($new as $sectionid) {
             $DB->insert_record('format_skilltree_nodes', (object) [
                 'courseid' => $courseid,
@@ -229,6 +384,7 @@ class manager {
                 'posy' => $positions[$sectionid][1],
                 'nodetier' => 'core',
                 'xppoints' => 0,
+                'countsubsections' => $subsections,
                 'timecreated' => $now,
                 'timemodified' => $now,
             ]);
@@ -309,7 +465,7 @@ class manager {
         $transaction->allow_commit();
 
         self::purge_cache($courseid);
-        availability_sync::sync_course(get_course($courseid), $cleanedges);
+        availability_sync::sync_course(self::stored_course($courseid), $cleanedges);
         graph_updated::create([
             'context' => context_course::instance($courseid),
             'other' => ['nodes' => count($cleannodes), 'edges' => count($cleanedges), 'source' => $source],
@@ -460,6 +616,49 @@ class manager {
     }
 
     /**
+     * Prepares the map of a course that switches to this format.
+     *
+     * A course that had this format before gets its map back. For all others the restrictions become links.
+     *
+     * @param int $courseid Course id.
+     */
+    public static function start_map(int $courseid): void {
+        global $DB;
+        self::delete_orphans($courseid);
+        if (!$DB->record_exists('format_skilltree_edges', ['courseid' => $courseid]) && !self::has_edited_nodes($courseid)) {
+            self::import_from_availability($courseid);
+            self::remember_subsections($courseid);
+            return;
+        }
+        self::purge_cache($courseid);
+        self::ensure_nodes($courseid);
+        self::remember_subsections($courseid);
+        $edges = array_values($DB->get_records('format_skilltree_edges', ['courseid' => $courseid]));
+        availability_sync::recognise_blocks(self::stored_course($courseid), $edges);
+        self::resync($courseid);
+        progress_store::queue_course_refresh($courseid);
+    }
+
+    /**
+     * Whether somebody has chosen a tier, XP, a mastery rule or a look for a skill of the course.
+     *
+     * @param int $courseid Course id.
+     * @return bool
+     */
+    protected static function has_edited_nodes(int $courseid): bool {
+        global $DB;
+        foreach ($DB->get_records('format_skilltree_nodes', ['courseid' => $courseid]) as $node) {
+            if (
+                $node->nodetier !== 'core' || $node->xppoints || $node->issidequest || $node->testoutcmid
+                || (string) $node->masteryrule . $node->icon . $node->colorhex !== ''
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Builds the graph from the restrictions a course already has, and lays it out.
      *
      * Used when a course switches to this format. Imported links are not synced back, because the
@@ -470,7 +669,7 @@ class manager {
      */
     public static function import_from_availability(int $courseid): int {
         global $DB;
-        $links = availability_sync::read_links(get_course($courseid));
+        $links = availability_sync::read_links(self::stored_course($courseid));
         $sectionids = self::section_ids($courseid);
         $kept = [];
         foreach ($links as $link) {
@@ -543,7 +742,7 @@ class manager {
         if (!$synced && !$hasblocks) {
             return 0;
         }
-        return availability_sync::sync_course(get_course($courseid), $edges);
+        return availability_sync::sync_course(self::stored_course($courseid), $edges);
     }
 
     /**

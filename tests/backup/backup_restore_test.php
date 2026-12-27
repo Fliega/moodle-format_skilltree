@@ -25,6 +25,7 @@
 
 namespace format_skilltree\backup;
 
+use format_skilltree\awards;
 use format_skilltree\graph\availability_sync;
 use format_skilltree\manager;
 use format_skilltree\xp_import;
@@ -196,6 +197,102 @@ final class backup_restore_test extends \advanced_testcase {
 
         $without = $this->backup_and_restore(get_course($newcourseid));
         $this->assertSame([], xp_import::points($without));
+    }
+
+    /**
+     * The setting for subsections arrives in the copy, and a backup from before it leaves subsections out.
+     */
+    public function test_restore_of_subsection_setting(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->enablecompletion = true;
+        \core\plugininfo\mod::enable_plugin('subsection', 1);
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'skilltree', 'numsections' => 2, 'enablecompletion' => 1]);
+        $subsection = $generator->create_module('subsection', ['course' => $course->id, 'section' => 1]);
+        $inner = $DB->get_record('course_sections', ['component' => 'mod_subsection', 'itemid' => $subsection->id]);
+        $generator->create_module('page', ['course' => $course->id, 'section' => $inner->section, 'completion' => 1]);
+        $this->assertTrue(manager::counts_subsections($this->backup_and_restore($course)));
+
+        update_course((object) ['id' => $course->id, 'countsubsections' => 0]);
+        $DB->set_field('course', 'shortname', 'second', ['id' => $course->id]);
+        $this->assertFalse(manager::counts_subsections($this->backup_and_restore(get_course($course->id))));
+
+        // An older version has neither the setting nor the field.
+        $DB->delete_records('course_format_options', ['courseid' => $course->id, 'name' => 'countsubsections']);
+        $DB->set_field('course', 'shortname', 'third', ['id' => $course->id]);
+        $this->assertFalse(manager::counts_subsections($this->backup_and_restore(get_course($course->id))));
+    }
+
+    /**
+     * A restore into an existing course changes the badges of the tiers only for people who may award badges.
+     *
+     * @dataProvider badge_permission_provider
+     * @param bool $allowed Whether the teacher may award badges.
+     */
+    public function test_restore_keeps_linked_badges(bool $allowed): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'skilltree', 'numsections' => 1]);
+        $badges = [];
+        foreach (['linked', 'wanted'] as $name) {
+            $badges[$name] = (int) $generator->get_plugin_generator('core_badges')->create_badge([
+                'name' => $name, 'type' => BADGE_TYPE_COURSE, 'courseid' => $course->id, 'status' => BADGE_STATUS_ACTIVE,
+                'image' => 'badges/tests/behat/badge.png',
+            ])->id;
+        }
+        $option = awards::badge_option('foundation');
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        if (!$allowed) {
+            $role = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+            assign_capability('moodle/badges:awardbadge', CAP_PROHIBIT, $role, \context_course::instance($course->id)->id);
+        }
+
+        course_get_format($course->id)->update_course_format_options([$option => $badges['wanted']]);
+        $bc = new \backup_controller(
+            \backup::TYPE_1COURSE,
+            $course->id,
+            \backup::FORMAT_MOODLE,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_IMPORT,
+            get_admin()->id
+        );
+        $backupid = $bc->get_backupid();
+        $bc->execute_plan();
+        $bc->destroy();
+        course_get_format($course->id)->update_course_format_options([$option => $badges['linked']]);
+
+        $this->setUser($teacher);
+        $rc = new \restore_controller(
+            $backupid,
+            $course->id,
+            \backup::INTERACTIVE_NO,
+            \backup::MODE_GENERAL,
+            $teacher->id,
+            \backup::TARGET_EXISTING_ADDING
+        );
+        $setting = $rc->get_plan()->get_setting('overwrite_conf');
+        $setting->set_status(\backup_setting::NOT_LOCKED);
+        $setting->set_value(true);
+        $this->assertTrue($rc->execute_precheck());
+        $rc->execute_plan();
+        $rc->destroy();
+
+        \core_courseformat\base::reset_course_cache($course->id);
+        $expected = $badges[$allowed ? 'wanted' : 'linked'];
+        $this->assertEquals($expected, course_get_format($course->id)->get_format_options()[$option]);
+    }
+
+    /**
+     * With and without the permission.
+     *
+     * @return array
+     */
+    public static function badge_permission_provider(): array {
+        return ['may award badges' => [true], 'may not award badges' => [false]];
     }
 
     /**

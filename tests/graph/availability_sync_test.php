@@ -231,6 +231,110 @@ final class availability_sync_test extends \advanced_testcase {
     }
 
     /**
+     * Trying another format and coming back keeps the map, and new sections get a place on it.
+     */
+    public function test_map_survives_other_format(): void {
+        global $DB;
+        manager::save_graph((int) $this->course->id, [
+            ['sectionid' => $this->sections[1], 'posx' => 500, 'posy' => 40, 'nodetier' => 'foundation', 'xppoints' => 50],
+        ], [$this->edge(1, 2, 'and', 1), $this->edge(1, 3, 'recommended', 0)]);
+        $before = $DB->get_records('format_skilltree_nodes', ['courseid' => $this->course->id], 'id');
+        $edges = $DB->get_records('format_skilltree_edges', ['courseid' => $this->course->id], 'id');
+        $restriction = $this->availability(2);
+
+        $this->switch_format('topics');
+        course_create_section($this->course->id);
+        $this->switch_format('skilltree');
+
+        $after = $DB->get_records('format_skilltree_nodes', ['courseid' => $this->course->id], 'id');
+        $this->assertCount(count($before) + 1, $after);
+        $this->assertEquals($before, array_intersect_key($after, $before));
+        $this->assertEquals($edges, $DB->get_records('format_skilltree_edges', ['courseid' => $this->course->id], 'id'));
+        $this->assertEquals($restriction, $this->availability(2));
+        ob_start();
+        $this->runAdhocTasks(\format_skilltree\task\refresh_progress::class);
+        ob_end_clean();
+        $this->assertEquals($restriction, $this->availability(2));
+
+        // The link and its restriction can still be removed.
+        $this->save([]);
+        $this->assertNull($this->availability(2));
+    }
+
+    /**
+     * Changes the format as the settings page does, where the global course is still the one from before.
+     *
+     * @param string $format New format.
+     */
+    private function switch_format(string $format): void {
+        global $PAGE;
+        $PAGE = new \moodle_page();
+        $PAGE->set_course(get_course($this->course->id));
+        update_course((object) ['id' => $this->course->id, 'format' => $format]);
+        $PAGE = new \moodle_page();
+        $PAGE->set_course(get_site());
+        $this->course = get_course($this->course->id);
+    }
+
+    /**
+     * The restriction is found again after activities have changed in the other format, and those of the teacher stay.
+     */
+    public function test_restriction_recognised_after_changes(): void {
+        $own = tree::get_root_json([\availability_date\condition::get_json('>=', 1000)]);
+        $this->save([$this->edge(1, 2, 'and', 1)]);
+        $section = get_fast_modinfo($this->course->id)->get_section_info(2);
+        $json = $this->availability(2);
+        $json->c = array_merge($own->c, $json->c);
+        $json->showc[] = true;
+        course_update_section($this->course, $section, ['availability' => json_encode($json)]);
+
+        $this->switch_format('topics');
+        $page = $this->getDataGenerator()->create_module('page', [
+            'course' => $this->course->id, 'section' => 1, 'completion' => COMPLETION_TRACKING_MANUAL,
+        ]);
+        // Moodle 5.2 replaced course_delete_module().
+        $actions = \core_courseformat\formatactions::cm($this->course->id);
+        method_exists($actions, 'delete') ? $actions->delete($this->cmids[0]) : course_delete_module($this->cmids[0]);
+        $this->switch_format('skilltree');
+
+        $after = $this->availability(2);
+        $this->assertCount(2, $after->c);
+        $this->assertEquals($own->c[0], $after->c[0]);
+        $this->assertEquals([self::done($this->cmids[1]), self::done((int) $page->cmid)], $after->c[1]->c[0]->c);
+
+        // A block that the teacher has edited belongs to the teacher.
+        $this->switch_format('topics');
+        $section = get_fast_modinfo($this->course->id)->get_section_info(2);
+        $edited = (object) ['op' => '&', 'c' => [self::done($this->cmids[1])], 'showc' => [false]];
+        course_update_section($this->course, $section, ['availability' => json_encode($edited)]);
+        $this->switch_format('skilltree');
+        $this->assertEquals($edited->c[0], $this->availability(2)->c[0]);
+        $this->save([]);
+        $this->assertEquals($edited, $this->availability(2));
+    }
+
+    /**
+     * Nothing is left of a deleted course or section, whatever the format was in the end.
+     */
+    public function test_no_orphans(): void {
+        global $DB;
+        $this->save([$this->edge(1, 2, 'and', 1), $this->edge(2, 3, 'and', 1)]);
+        $this->switch_format('topics');
+        // A restore that empties a course deletes the sections without events.
+        $DB->delete_records('course_sections', ['id' => $this->sections[1]]);
+        rebuild_course_cache($this->course->id, true);
+        $this->switch_format('skilltree');
+        $graph = manager::get_graph((int) $this->course->id);
+        $this->assertArrayNotHasKey($this->sections[1], $graph['nodes']);
+        $this->assertSame([[$this->sections[2], $this->sections[3]]], manager::links($graph['edges']));
+
+        $this->switch_format('topics');
+        delete_course($this->course, false);
+        $this->assertFalse($DB->record_exists('format_skilltree_nodes', ['courseid' => $this->course->id]));
+        $this->assertFalse($DB->record_exists('format_skilltree_edges', ['courseid' => $this->course->id]));
+    }
+
+    /**
      * The merge helper wraps a non-"and" root and removes only its own block.
      */
     public function test_merge(): void {
