@@ -2,6 +2,13 @@
 
 Notes for administrators and developers moving between releases of `format_skilltree`.
 
+## 2.1.1
+
+* No change to the database structure. The upgrade queues the background task of each course that uses the format, which measures the learners again and rewrites the enforced restrictions.
+* Skills with a subsection: tracked activities in the subsection now have to be completed as well. Learners who had not done them see the skill as in progress, and skills behind an enforced link can lock again until they are done. Tiers already mastered stay. To keep the old behaviour for an activity, switch its completion tracking off.
+* Skills with hidden activities can be mastered without them.
+* New methods `availability_sync::section_cms()`, `manager::start_map()`, `manager::with_lock()` and `manager::plain_text()`, and an observer for `\core\event\course_reset_ended`.
+
 ## 2.1.0
 
 * New fields `issidequest`, `testoutcmid` and `testoutmingrade` in `format_skilltree_nodes` and the new table `format_skilltree_xpimport`, created by the upgrade.

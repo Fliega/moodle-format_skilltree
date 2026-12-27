@@ -33,6 +33,11 @@ use format_skilltree\graph\layout_engine;
 use moodle_exception;
 use stdClass;
 
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/course/lib.php');
+
 /**
  * Entry point for reading and changing the nodes and edges of a course.
  *
@@ -106,7 +111,6 @@ class manager {
      */
     public static function add_skills(int $courseid, array $skills, array $links): array {
         global $CFG, $DB;
-        require_once($CFG->dirroot . '/course/lib.php');
         $course = get_course($courseid);
         $format = course_get_format($course);
         // Moodle 5.1 removed the limit on the number of sections.
@@ -128,7 +132,7 @@ class manager {
         $nodes = [];
         foreach ($skills as $i => $skill) {
             $section = course_create_section($courseid);
-            $name = \core_text::substr(trim(clean_param((string) $skill['name'], PARAM_TEXT)), 0, 255);
+            $name = self::plain_text((string) $skill['name'], 255);
             $summary = \core_text::substr(trim((string) ($skill['summary'] ?? '')), 0, 1000);
             course_update_section($course, $section, [
                 'name' => $name,
@@ -205,19 +209,73 @@ class manager {
     }
 
     /**
+     * Cleans a name or a short text without losing the rest of it after a "less than" sign, as in "p<0.05".
+     *
+     * @param string $text Text as typed or read from a file.
+     * @param int $length Longest length.
+     * @return string
+     */
+    public static function plain_text(string $text, int $length): string {
+        $text = preg_replace('/<(?=[^a-z\/!?\s])/i', '< ', $text) ?? $text;
+        return \core_text::substr(trim(clean_param($text, PARAM_TEXT)), 0, $length);
+    }
+
+    /**
+     * Runs work that inserts rows which only one request may insert, such as two pages opened at the same moment.
+     *
+     * @param string $name What is locked.
+     * @param callable $work Work to do; it has to read again what is stored.
+     * @return mixed Result of the work.
+     */
+    public static function with_lock(string $name, callable $work) {
+        $lock = \core\lock\lock_config::get_lock_factory('format_skilltree')->get_lock($name, 10);
+        try {
+            return $work();
+        } finally {
+            if ($lock) {
+                $lock->release();
+            }
+        }
+    }
+
+    /**
      * Creates nodes for sections that have none, placed by the automatic layout.
      *
      * @param int $courseid Course id.
      * @return int Number of nodes created.
      */
     public static function ensure_nodes(int $courseid): int {
+        if (!self::sections_without_node($courseid)) {
+            return 0;
+        }
+        return self::with_lock('nodes_' . $courseid, fn(): int => self::create_nodes($courseid));
+    }
+
+    /**
+     * Sections of a course that have no node yet.
+     *
+     * @param int $courseid Course id.
+     * @return int[] Section ids.
+     */
+    protected static function sections_without_node(int $courseid): array {
         global $DB;
-        $sectionids = self::section_ids($courseid);
         $existing = $DB->get_records_menu('format_skilltree_nodes', ['courseid' => $courseid], '', 'sectionid, id');
-        $new = array_diff($sectionids, array_map('intval', array_keys($existing)));
+        return array_diff(self::section_ids($courseid), array_map('intval', array_keys($existing)));
+    }
+
+    /**
+     * Does the work of ensure_nodes() while the lock is held.
+     *
+     * @param int $courseid Course id.
+     * @return int Number of nodes created.
+     */
+    protected static function create_nodes(int $courseid): int {
+        global $DB;
+        $new = self::sections_without_node($courseid);
         if (!$new) {
             return 0;
         }
+        $sectionids = self::section_ids($courseid);
         $links = self::links($DB->get_records('format_skilltree_edges', ['courseid' => $courseid]));
         $positions = layout_engine::auto_layout($sectionids, $links, self::tree_mode($courseid));
         $now = time();
@@ -457,6 +515,46 @@ class manager {
             'edgetype' => in_array($type, self::EDGE_TYPES, true) ? $type : 'and',
             'syncavailability' => empty($data['syncavailability']) ? 0 : 1,
         ];
+    }
+
+    /**
+     * Prepares the map of a course that switches to this format.
+     *
+     * A course that had this format before gets its map back. For all others the restrictions become links.
+     *
+     * @param int $courseid Course id.
+     */
+    public static function start_map(int $courseid): void {
+        global $DB;
+        if (!$DB->record_exists('format_skilltree_edges', ['courseid' => $courseid]) && !self::has_edited_nodes($courseid)) {
+            self::import_from_availability($courseid);
+            return;
+        }
+        self::purge_cache($courseid);
+        self::ensure_nodes($courseid);
+        $edges = array_values($DB->get_records('format_skilltree_edges', ['courseid' => $courseid]));
+        availability_sync::recognise_blocks(get_course($courseid), $edges);
+        self::resync($courseid);
+        progress_store::queue_course_refresh($courseid);
+    }
+
+    /**
+     * Whether somebody has chosen a tier, XP, a mastery rule or a look for a skill of the course.
+     *
+     * @param int $courseid Course id.
+     * @return bool
+     */
+    protected static function has_edited_nodes(int $courseid): bool {
+        global $DB;
+        foreach ($DB->get_records('format_skilltree_nodes', ['courseid' => $courseid]) as $node) {
+            if (
+                $node->nodetier !== 'core' || $node->xppoints || $node->issidequest || $node->testoutcmid
+                || (string) $node->masteryrule . $node->icon . $node->colorhex !== ''
+            ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -186,12 +186,8 @@ class mastery {
     protected static function section_items(course_modinfo $modinfo, int $sectionid, array $gradeitems): array {
         $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
         $items = [];
-        foreach ($section ? ($modinfo->get_sections()[$section->section] ?? []) : [] as $cmid) {
-            $cm = $modinfo->get_cm($cmid);
-            // A hidden section hides its activities as well, which says nothing about the single activity.
-            if (empty($cm->deletioninprogress) && ($cm->visible || !$section->visible)) {
-                $items = array_merge($items, $gradeitems[$cm->modname . ':' . $cm->instance] ?? []);
-            }
+        foreach ($section ? availability_sync::section_cms($modinfo, $section) : [] as $cm) {
+            $items = array_merge($items, $gradeitems[$cm->modname . ':' . $cm->instance] ?? []);
         }
         return $items;
     }

@@ -1125,7 +1125,7 @@
 }
 
 .format-skilltree .st-who summary {
-    color: var(--st-focus);
+    color: var(--bs-link-color, #0f6cbf);
     cursor: pointer;
 }
 

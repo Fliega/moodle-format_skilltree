@@ -106,8 +106,24 @@ are read and drawn as links.
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 2.1.0 (stable) |
+| Release | 2.1.1 (stable) |
 | Dependencies | None. Works with the Level Up XP block (`block_xp`) when it is installed. |
+
+## Quality
+
+Figures of version 2.1.1 on Moodle 5.3:
+
+| What | How much |
+| --- | --- |
+| Unit tests | 132 tests with 1,600 checks, on PostgreSQL and MariaDB, and on Moodle 4.5 |
+| Browser tests | 17 scenarios with 229 steps in Chrome, with accessibility checks of the editor and the three looks |
+| Trial with realistic data | 300 learners in 6 groups and 24 skills; states, points and tiers compared with separate database queries, no difference |
+| Large courses | Courses with 1, 50 and 150 sections, 0.2 seconds for the page of a learner |
+| Other formats | Switched to topics, weeks, social and single activity and back without loss |
+
+The import from the Level Up XP block was tried with a small substitute that has the same table, not with the block. The
+Moodle App itself was not used; the content for it was checked on the server. The figures do not replace a trial on your
+own site. The [test plan](docs/TEST_PLAN.md) describes how to repeat the tests.
 
 ## Installation
 
@@ -137,7 +153,8 @@ When course badges are enabled on the site, the course settings also contain *Ba
 
 ## Prerequisites and mastery
 
-By default a skill is mastered when all its activities with completion tracking are complete. A minimum grade can be set
+By default a skill is mastered when all its activities with completion tracking are complete, including those in its
+subsections. Hidden activities do not count. A minimum grade can be set
 instead, which every graded activity of the skill has to reach; grades that are hidden from the learner do not count until
 they are released. If **Allow testing out** is on for a skill, passing the chosen activity masters the whole skill and
 completes its other tracked activities.
@@ -189,6 +206,14 @@ Importing points from the Level Up XP block also requires `block/xp:viewreport`,
 - Template files contain no user, course or section ids. Every value is checked on import.
 - With separate groups, teachers who cannot access all groups see only their own groups in the progress overview.
 
+## Other formats and course reset
+
+A course that is switched to another format keeps its map in the database and shows it again when it returns. Moodle itself
+deletes the settings of the format, such as the layout, the look and the badges of the tiers; set them again. The
+restrictions written by enforced links stay in the sections while another format is used.
+
+A reset that deletes the completion data also deletes the mastered tiers. Imported points stay.
+
 ## Backup and restore
 
 Skills and links are part of every course backup, with or without user data. On restore, duplication and import they are
@@ -227,6 +252,7 @@ library and the custom report.
 - Questions, bug reports and feature requests: [SUPPORT.md](SUPPORT.md)
 - Security problems: [SECURITY.md](SECURITY.md)
 - Development and pull requests: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Tests: [test plan](docs/TEST_PLAN.md)
 - Version history: [CHANGELOG.md](CHANGELOG.md)
 
 ## License

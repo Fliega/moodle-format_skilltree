@@ -145,5 +145,13 @@ function xmldb_format_skilltree_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026122600, 'format', 'skilltree');
     }
 
+    if ($oldversion < 2026122700) {
+        // Activities in subsections count now and hidden ones do not; the background task measures the learners again.
+        foreach ($DB->get_fieldset_select('course', 'id', 'format = ?', ['skilltree']) as $courseid) {
+            \format_skilltree\progress_store::queue_course_refresh((int) $courseid);
+        }
+        upgrade_plugin_savepoint(true, 2026122700, 'format', 'skilltree');
+    }
+
     return true;
 }

@@ -19,7 +19,8 @@ skill.
 ## Turning an existing course into a map
 
 Switch the course to the format under *Course settings > Course format > Skill tree* and turn editing on. Sections,
-activities, grades and completion stay as they are. As long as most skills are not linked, a start panel offers these
+activities, grades and completion stay as they are. A course that had the format
+before gets its old map back. As long as most skills are not linked, a start panel offers these
 ways to begin:
 
 - **Build it for me** opens Auto-Build. It puts the sections into a path in their order, turns access restrictions between

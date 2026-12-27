@@ -2,6 +2,21 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 2.1.1 - 2026-12-26
+
+Fixed
+
+* Activities in subsections count for the skill that holds the subsection, for mastery, minimum grades and enforced links. Before, learners could master the skill without them.
+* Hidden activities do not count. Before, a skill with a hidden activity that tracks completion could not be mastered by anybody.
+* A course that is switched to another format and back keeps its map. Before, tiers, XP, positions, recommended links, side-quests and mastery rules were lost.
+* Badges linked to a tier that learners had already earned are issued. The background task stopped with an error.
+* Resetting a course with its completion data also removes the mastered tiers, and the reports show the new state. Before, learners could not earn a tier again.
+* Two people opening a course for the first time at the same moment no longer get a database error.
+* Names and descriptions with a "less than" sign, as in "p<0.05", are not cut off in templates, new skills and proposals of the syllabus helper.
+* Course pages in courses with many sections load faster, because sections that are only on the map are no longer prepared. This also removes a script error in the browser console for teachers.
+* Changes made in the map editor while the map is being saved stay marked as unsaved. Before, they were lost without a warning when the server was slow.
+* The link *Who is working on this skill* is readable in dark mode.
+
 ## 2.1.0
 
 New for teachers

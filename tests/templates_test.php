@@ -365,4 +365,14 @@ final class templates_test extends \advanced_testcase {
             'too large' => [json_encode($valid) . str_repeat(' ', 1048576), 'templateimportinvalid'],
         ];
     }
+
+    /**
+     * A "less than" sign does not cut names and descriptions, and markup is still removed.
+     */
+    public function test_plain_text(): void {
+        $this->assertSame('Is p< 0.05 & n< 30?', manager::plain_text(' Is p<0.05 & n<30? ', 255));
+        $this->assertSame('a < b', manager::plain_text('a < b', 255));
+        $this->assertSame('alert(1)Ann', manager::plain_text('<script>alert(1)</script><b>Ann</b>', 255));
+        $this->assertSame('Is p<', manager::plain_text('Is p<0.05', 5));
+    }
 }

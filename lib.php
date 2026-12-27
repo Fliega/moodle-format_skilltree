@@ -325,7 +325,7 @@ class format_skilltree extends core_courseformat\base {
     }
 
     /**
-     * Saves course options; when a course switches to this format, builds the map from its restrictions.
+     * Saves course options; when a course switches to this format, prepares its map.
      *
      * @param stdClass|array $data Submitted course data.
      * @param stdClass|null $oldcourse Course before the change, null for a new course.
@@ -344,7 +344,7 @@ class format_skilltree extends core_courseformat\base {
         }
         $changed = $this->update_format_options($data);
         if ($oldcourse !== null && ($oldcourse['format'] ?? '') !== 'skilltree') {
-            \format_skilltree\manager::import_from_availability((int) $this->get_courseid());
+            \format_skilltree\manager::start_map((int) $this->get_courseid());
         }
         $templateid = (int) ($data[self::TEMPLATE_FIELD] ?? 0);
         if ($oldcourse === null && $templateid && $this->get_courseid()) {

@@ -57,13 +57,26 @@ class content extends content_base {
 
         $map = new skillmap($this->format, (int) $USER->id);
         $data->skilltree = $map->export($PAGE->user_is_editing());
-        if (!$this->format->show_editor()) {
-            $options = $this->format->get_format_options();
-            $data->sections = array_values(array_filter(
-                $data->sections,
-                fn($section): bool => !empty($options['pinhub']) && (int) $section->num === 0
-            ));
-        }
         return $data;
+    }
+
+    /**
+     * Exports the sections that are shown below or above the map.
+     *
+     * Learners get only the pinned course hub. Preparing the other sections as well would cost time in large courses and
+     * start scripts for elements that are not on the page.
+     *
+     * @param renderer_base $output The renderer.
+     * @return array
+     */
+    protected function export_sections(renderer_base $output): array {
+        if ($this->format->get_sectionid() || $this->format->show_editor()) {
+            return parent::export_sections($output);
+        }
+        $hub = $this->format->get_modinfo()->get_section_info(0);
+        if (empty($this->format->get_format_options()['pinhub']) || !$hub || !$this->format->is_section_visible($hub)) {
+            return [];
+        }
+        return [(new $this->sectionclass($this->format, $hub))->export_for_template($output)];
     }
 }

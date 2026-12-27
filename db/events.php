@@ -78,4 +78,8 @@ $observers = [
         'eventname' => '\core\event\course_restored',
         'callback' => '\format_skilltree\observer::learners_changed',
     ],
+    [
+        'eventname' => '\core\event\course_reset_ended',
+        'callback' => '\format_skilltree\observer::course_reset',
+    ],
 ];

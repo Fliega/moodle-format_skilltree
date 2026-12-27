@@ -231,6 +231,29 @@ final class availability_sync_test extends \advanced_testcase {
     }
 
     /**
+     * Trying another format and coming back keeps the map, and new sections get a place on it.
+     */
+    public function test_map_survives_other_format(): void {
+        global $DB;
+        manager::save_graph((int) $this->course->id, [
+            ['sectionid' => $this->sections[1], 'posx' => 500, 'posy' => 40, 'nodetier' => 'foundation', 'xppoints' => 50],
+        ], [$this->edge(1, 2, 'and', 1), $this->edge(1, 3, 'recommended', 0)]);
+        $before = $DB->get_records('format_skilltree_nodes', ['courseid' => $this->course->id], 'id');
+        $edges = $DB->get_records('format_skilltree_edges', ['courseid' => $this->course->id], 'id');
+        $restriction = $this->availability(2);
+
+        update_course((object) ['id' => $this->course->id, 'format' => 'topics']);
+        course_create_section($this->course->id);
+        update_course((object) ['id' => $this->course->id, 'format' => 'skilltree']);
+
+        $after = $DB->get_records('format_skilltree_nodes', ['courseid' => $this->course->id], 'id');
+        $this->assertCount(count($before) + 1, $after);
+        $this->assertEquals($before, array_intersect_key($after, $before));
+        $this->assertEquals($edges, $DB->get_records('format_skilltree_edges', ['courseid' => $this->course->id], 'id'));
+        $this->assertEquals($restriction, $this->availability(2));
+    }
+
+    /**
      * The merge helper wraps a non-"and" root and removes only its own block.
      */
     public function test_merge(): void {

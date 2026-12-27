@@ -26,6 +26,7 @@
 namespace format_skilltree;
 
 use core\event\base;
+use core\event\course_reset_ended;
 use core\event\course_section_deleted;
 
 /**
@@ -120,6 +121,21 @@ class observer {
     public static function learners_changed(base $event): void {
         $courseid = (int) $event->courseid;
         if ($courseid && $courseid !== SITEID && manager::is_skilltree_course($courseid)) {
+            progress_store::queue_course_refresh($courseid);
+        }
+    }
+
+    /**
+     * Measures the learners again after a course reset, and lets them earn the tiers again when their completions are gone.
+     *
+     * @param course_reset_ended $event The event.
+     */
+    public static function course_reset(course_reset_ended $event): void {
+        $courseid = (int) $event->courseid;
+        if (!empty($event->other['reset_options']['reset_completion'])) {
+            awards::delete_course_awards($courseid);
+        }
+        if (manager::is_skilltree_course($courseid)) {
             progress_store::queue_course_refresh($courseid);
         }
     }

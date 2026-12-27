@@ -59,8 +59,9 @@ $PAGE->navbar->add($title, $url);
 if ($action === 'save') {
     require_sesskey();
     require_capability('format/skilltree:savetemplate', $context);
-    $name = required_param('name', PARAM_TEXT);
-    $description = optional_param('description', '', PARAM_TEXT);
+    // Cleaned in templates::save(), which keeps texts such as "p<0.05" complete.
+    $name = required_param('name', PARAM_RAW);
+    $description = optional_param('description', '', PARAM_RAW);
     templates::save((int) $course->id, $name, $description, (int) $USER->id);
     redirect($url, get_string('templatesaved', 'format_skilltree'), null, notification::NOTIFY_SUCCESS);
 }

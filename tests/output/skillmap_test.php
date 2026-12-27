@@ -262,4 +262,23 @@ final class skillmap_test extends \advanced_testcase {
         $this->assertStringContainsString(s($name), $html);
         $this->assertStringContainsString('ion-list', $html);
     }
+
+    /**
+     * Outside of the editor only the pinned hub is prepared, and nothing without it.
+     */
+    public function test_page_has_only_the_hub(): void {
+        global $PAGE;
+        $this->setUser($this->teacher);
+        $PAGE->set_course($this->course);
+        $PAGE->set_url('/course/view.php', ['id' => $this->course->id]);
+        $format = course_get_format($this->course);
+        $renderer = $PAGE->get_renderer('format_skilltree');
+        $content = new courseformat\content($format);
+        $data = $content->export_for_template($renderer);
+
+        $this->assertSame([0], array_map('intval', array_column($data->sections, 'num')));
+
+        $format->update_course_format_options(['pinhub' => 0]);
+        $this->assertSame([], (new courseformat\content($format))->export_for_template($renderer)->sections);
+    }
 }

@@ -243,4 +243,69 @@ final class progress_store_test extends \advanced_testcase {
         $this->assertSame(2, $states[$this->sections[1]]['done']);
         $this->assertSame(11, $states[$this->sections[2]]['total']);
     }
+
+    /**
+     * Activities in a subsection count for the skill that holds it, and hidden activities do not.
+     */
+    public function test_subsection_and_hidden_activities(): void {
+        global $DB;
+        \core\plugininfo\mod::enable_plugin('subsection', 1);
+        $generator = $this->getDataGenerator();
+        $subsection = $generator->create_module('subsection', ['course' => $this->course->id, 'section' => 2]);
+        $inner = $DB->get_record('course_sections', ['component' => 'mod_subsection', 'itemid' => $subsection->id]);
+        $tracked = ['course' => $this->course->id, 'completion' => COMPLETION_TRACKING_MANUAL];
+        $page = $generator->create_module('page', $tracked + ['section' => $inner->section]);
+        $generator->create_module('page', $tracked + ['section' => 2, 'visible' => 0]);
+
+        $state = progress_store::refresh_user($this->course, (int) $this->anna->id)[$this->sections[2]];
+        $this->assertSame(2, $state['total']);
+
+        $completion = new \completion_info($this->course);
+        $modinfo = get_fast_modinfo($this->course);
+        $completion->update_state($modinfo->get_cm($modinfo->sections[2][0]), COMPLETION_COMPLETE, (int) $this->anna->id);
+        $state = progress_store::refresh_user($this->course, (int) $this->anna->id)[$this->sections[2]];
+        $this->assertFalse($state['mastered']);
+        $completion->update_state($modinfo->get_cm($page->cmid), COMPLETION_COMPLETE, (int) $this->anna->id);
+        $state = progress_store::refresh_user($this->course, (int) $this->anna->id)[$this->sections[2]];
+        $this->assertTrue($state['mastered']);
+
+        // The access restriction of the next skill asks for the same activities.
+        manager::save_graph((int) $this->course->id, [], [
+            [
+                'fromsectionid' => $this->sections[2], 'tosectionid' => $this->sections[1],
+                'edgetype' => 'and', 'syncavailability' => 1,
+            ],
+        ]);
+        $json = json_decode(get_fast_modinfo($this->course->id)->get_section_info(1)->availability);
+        $this->assertSame(
+            [(int) $modinfo->sections[2][0], (int) $page->cmid],
+            array_column($json->c[0]->c[0]->c, 'cm')
+        );
+        $this->assertSame([[$this->sections[2], $this->sections[1], 'and']], graph\availability_sync::read_links($this->course));
+    }
+
+    /**
+     * A course reset that deletes the completions also deletes the tiers, and the stored progress follows.
+     */
+    public function test_course_reset(): void {
+        global $DB;
+        $completion = new \completion_info($this->course);
+        $modinfo = get_fast_modinfo($this->course);
+        foreach ($modinfo->sections[1] as $cmid) {
+            $completion->update_state($modinfo->get_cm($cmid), COMPLETION_COMPLETE, (int) $this->anna->id);
+        }
+        $where = ['courseid' => $this->course->id, 'userid' => $this->anna->id];
+        $this->assertSame(1, $DB->count_records('format_skilltree_awards', $where));
+        $this->assertSame(1, $DB->count_records(progress_store::TABLE, $where + ['state' => 'mastered']));
+        $reset = ['id' => $this->course->id, 'courseid' => $this->course->id, 'reset_start_date' => 0, 'reset_end_date' => 0];
+        reset_course_userdata((object) ($reset + ['reset_notes' => 1]));
+        $this->assertSame(1, $DB->count_records('format_skilltree_awards', $where));
+
+        reset_course_userdata((object) ($reset + ['reset_completion' => 1]));
+        $this->assertSame(0, $DB->count_records('format_skilltree_awards', $where));
+        ob_start();
+        $this->runAdhocTasks(task\refresh_progress::class);
+        ob_end_clean();
+        $this->assertSame(0, $DB->count_records(progress_store::TABLE, $where + ['state' => 'mastered']));
+    }
 }
