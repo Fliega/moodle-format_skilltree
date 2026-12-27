@@ -115,7 +115,7 @@ Figures of version 2.1.1 on Moodle 5.3:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 137 tests with 1,640 checks, on PostgreSQL and MariaDB, and on Moodle 4.5 |
+| Unit tests | 142 tests with 1,674 checks, on PostgreSQL and MariaDB, and on Moodle 4.5 |
 | Browser tests | 17 scenarios with 229 steps in Chrome, with accessibility checks of the editor and the three looks |
 | Trial with realistic data | 300 learners in 6 groups and 24 skills; states, points and tiers compared with separate database queries, no difference |
 | Large courses | Courses with 1, 50 and 150 sections, 0.2 seconds for the page of a learner |
@@ -159,8 +159,9 @@ By default a skill is mastered when all its activities with completion tracking 
 *Activities in subsections count* decides whether those in its subsections belong to it. It is on in new courses, and off
 in courses that had such activities before version 2.1.1.
 
-Hidden activities do not count, and hiding one does not take a mastered skill away. A skill that has hidden activities only
-does not hold up a tier or the skills behind it.
+Hidden activities do not count while others in the skill are visible, and hiding one does not take a mastered skill away. If
+all activities of a skill are hidden, it depends on whether a learner has mastered it: if so, it no longer holds up a tier or
+the skills behind it. If nobody has, the activities are treated as not published yet, and tier and next skills wait for them.
 
 A minimum grade can be set instead, which every graded activity of the skill has to reach; grades that are hidden from the learner do not count until
 they are released. If **Allow testing out** is on for a skill, passing the chosen activity masters the whole skill and
@@ -241,8 +242,6 @@ library and the custom report.
 
 - Access restrictions of Moodle use the grade a teacher has entered as soon as it is saved, also while it is hidden. A
   section can therefore open before the map shows the skill as mastered.
-- A skill mastered by testing out stays mastered when the test-out activity is hidden, but an enforced link behind it can
-  lock again for learners who have no other way to fulfil it.
 - Auto-Build reads section names, order and restrictions, not the content of activities. Check the proposal before saving.
 - The syllabus helper can be wrong. Its proposal is only shown until a teacher uses it.
 - The learner progress overview evaluates prerequisites and the visibility of sections. Other access restrictions apply

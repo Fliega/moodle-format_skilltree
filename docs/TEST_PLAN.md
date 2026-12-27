@@ -73,6 +73,12 @@ About 15 minutes.
   format to topics and back: the setting is still the same. (`progress_store_test`)
 - [ ] TP-14 **Hiding afterwards.** Hide one, then all activities of skill 3. Whoever had mastered it keeps skill and points,
   and skill 7 opens for everybody. (`test_hiding_takes_nothing_away`)
+- [ ] TP-32 **Not published yet.** Hide all activities of a new skill in the foundation tier before anybody has done one, with an
+  enforced link to the next skill. Master the rest of the tier: no tier, no badge, and the next skill stays locked, also with a
+  minimum grade and a visible page beside the hidden reports. Show one activity and complete it: tier and next skill
+  follow. (`test_activities_not_published_yet`, `test_graded_activities_not_published_yet`)
+- [ ] TP-33 **Hidden test.** Pass the test of skill 8, then hide it, then hide the whole section: the skill behind it stays open
+  for this learner. (`test_hidden_testout`)
 - [ ] TP-16 **Hidden activity.** Skill 2 is mastered with its three visible activities.
 - [ ] TP-17 **Minimum grade.** Skill 7 with 59 in the report: not mastered, also when everything is completed. With 60: mastered.
 - [ ] TP-18 **Hidden grade.** Hide the report of skill 7: the grade does not count until it is shown. Then open the course.
@@ -126,7 +132,8 @@ About 15 minutes.
   sections. A backup made with 2.1.0 of a course with subsections has *Activities in subsections count* set to no.
   (`backup_restore_test`)
 - [ ] TP-53 **Reset** with *Delete all completion data*: tiers are gone, after the ad hoc task no skill is mastered, and learners
-  can earn everything again. (`test_course_reset`)
+  can earn everything again. The same with a skill whose activities are hidden, and with *Delete all grades*.
+  (`test_course_reset`, `test_reset_of_hidden_skill`)
 - [ ] TP-54 Delete a skill in the middle of a path: its links and restrictions disappear with it.
 - [ ] TP-55 Delete the course, once while it has another format: no rows are left in the tables `format_skilltree_*`,
   except templates. (`test_no_orphans`)

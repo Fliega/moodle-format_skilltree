@@ -19,6 +19,7 @@ namespace format_skilltree\graph;
 use cm_info;
 use core_availability\tree;
 use course_modinfo;
+use format_skilltree\progress_store;
 use section_info;
 use stdClass;
 
@@ -34,8 +35,11 @@ require_once($CFG->libdir . '/completionlib.php');
  * (min, null when completion decides) and the test-out activity, if there is a usable one.
  *
  * Hiding activities takes nothing away from learners. Once every tracked activity of a skill is hidden, those are listed
- * (hidden): who has completed them all stays a master. Where a grade decided that learners must not see any more, the state
- * stored before counts (stored). Such a skill no longer locks others (waived).
+ * (hidden): who has completed them all stays a master, and so does everybody whose stored state says so (stored). Such a
+ * skill no longer locks others (waived), and a hidden test-out activity stays an alternative in restrictions (hiddentestout).
+ *
+ * If nobody has mastered a skill whose activities are all hidden, they are not published yet: they count, and the skill
+ * waits for them.
  *
  * @package    format_skilltree
  * @author     Fliega
@@ -48,11 +52,13 @@ class mastery {
      *
      * @param course_modinfo $modinfo Course module info.
      * @param stdClass[] $nodes Node records keyed by section id.
-     * @return array<int, array> Per section id: cms, items, min, testout, hidden, stored and waived.
+     * @return array<int, array> Per section id: cms, items, min, testout, hiddentestout, hidden, stored and waived.
      */
     public static function requirements(course_modinfo $modinfo, array $nodes): array {
         $gradeitems = null;
+        $everyitem = null;
         $result = [];
+        $closed = [];
         foreach ($modinfo->get_section_info_all() as $section) {
             $sectionid = (int) $section->id;
             $node = $nodes[$sectionid] ?? null;
@@ -66,6 +72,7 @@ class mastery {
                 'items' => [],
                 'min' => null,
                 'testout' => $testoutcmid ? self::testout($modinfo, $sectionid, $node, $gradeitems) : null,
+                'hiddentestout' => null,
                 'hidden' => [],
                 'stored' => $testoutcmid && self::is_hidden_activity($modinfo, $testoutcmid, $section),
                 'waived' => false,
@@ -80,11 +87,47 @@ class mastery {
                 }
             } else if (!$requirement['cms']) {
                 $requirement['hidden'] = self::tracked_ids($modinfo, $sectionid, true);
+                $requirement['stored'] = $requirement['stored'] || $requirement['hidden'];
                 $requirement['waived'] = (bool) $requirement['hidden'];
+            }
+            if ($testoutcmid && !$requirement['testout']) {
+                $everyitem = $everyitem ?? self::grade_items((int) $modinfo->get_course_id(), true);
+                $requirement['hiddentestout'] = self::testout($modinfo, $sectionid, $node, $everyitem, true);
+            }
+            if ($requirement['waived'] || ($requirement['hiddentestout'] && $section->visible)) {
+                $closed[] = $sectionid;
             }
             $result[$sectionid] = $requirement;
         }
+        foreach (array_diff($closed, self::mastered_by_somebody($closed)) as $sectionid) {
+            $result[$sectionid]['hiddentestout'] = null;
+            if ($result[$sectionid]['waived']) {
+                $result[$sectionid]['cms'] = self::tracked_ids($modinfo, $sectionid, true);
+                $result[$sectionid]['hidden'] = [];
+                $result[$sectionid]['waived'] = false;
+            }
+        }
         return $result;
+    }
+
+    /**
+     * Sections that at least one learner has mastered, from the stored progress.
+     *
+     * @param int[] $sectionids Section ids.
+     * @return int[] Those of them with a master.
+     */
+    protected static function mastered_by_somebody(array $sectionids): array {
+        global $DB;
+        if (!$sectionids) {
+            return [];
+        }
+        [$sql, $params] = $DB->get_in_or_equal($sectionids, SQL_PARAMS_NAMED);
+        return array_map('intval', $DB->get_fieldset_select(
+            progress_store::TABLE,
+            'DISTINCT sectionid',
+            "sectionid {$sql} AND state = :state",
+            $params + ['state' => progress::STATE_MASTERED]
+        ));
     }
 
     /**
@@ -156,10 +199,11 @@ class mastery {
             return null;
         }
         $condition = count($conditions) === 1 ? $conditions[0] : (object) ['op' => tree::OP_AND, 'c' => $conditions];
-        if (!$requirement['testout']) {
+        $testout = $requirement['testout'] ?? $requirement['hiddentestout'];
+        if (!$testout) {
             return $condition;
         }
-        return (object) ['op' => tree::OP_OR, 'c' => [$condition, self::testout_condition($requirement['testout'])]];
+        return (object) ['op' => tree::OP_OR, 'c' => [$condition, self::testout_condition($testout)]];
     }
 
     /**
@@ -206,16 +250,22 @@ class mastery {
      * Usable grade items of the activities of a course: not hidden and with a range of numbers or a scale.
      *
      * @param int $courseid Course id.
+     * @param bool $hidden Whether to list hidden grade items as well.
      * @return array<string, array[]> Items by "module:instance", the main grade first.
      */
-    public static function grade_items(int $courseid): array {
+    public static function grade_items(int $courseid, bool $hidden = false): array {
         global $CFG, $DB;
         require_once($CFG->libdir . '/gradelib.php');
         [$typesql, $params] = $DB->get_in_or_equal([GRADE_TYPE_VALUE, GRADE_TYPE_SCALE], SQL_PARAMS_NAMED);
+        $shown = '';
+        if (!$hidden) {
+            $shown = ' AND hidden <> 1 AND hidden <= :now';
+            $params['now'] = time();
+        }
         $rs = $DB->get_recordset_select(
             'grade_items',
-            "courseid = :courseid AND itemtype = :itemtype AND gradetype {$typesql} AND hidden <> 1 AND hidden <= :now",
-            $params + ['courseid' => $courseid, 'itemtype' => 'mod', 'now' => time()],
+            "courseid = :courseid AND itemtype = :itemtype AND gradetype {$typesql}{$shown}",
+            $params + ['courseid' => $courseid, 'itemtype' => 'mod'],
             'itemnumber, id',
             'id, itemmodule, iteminstance, itemnumber, grademin, grademax, gradepass'
         );
@@ -258,15 +308,22 @@ class mastery {
      * @param int $sectionid Section id.
      * @param stdClass $node Node record.
      * @param array $gradeitems Result of grade_items().
+     * @param bool $hidden Whether to look at a hidden activity, and at nothing else.
      * @return array|null cmid, item (null when completion decides), min and expected completion state.
      */
-    protected static function testout(course_modinfo $modinfo, int $sectionid, stdClass $node, array $gradeitems): ?array {
+    protected static function testout(
+        course_modinfo $modinfo,
+        int $sectionid,
+        stdClass $node,
+        array $gradeitems,
+        bool $hidden = false
+    ): ?array {
         $cm = $modinfo->get_cms()[(int) $node->testoutcmid] ?? null;
         $section = $modinfo->get_section_info_by_id($sectionid, IGNORE_MISSING);
         if (!$cm || (int) $cm->section !== $sectionid || !empty($cm->deletioninprogress)) {
             return null;
         }
-        if (!$cm->visible && $section && $section->visible) {
+        if ($hidden ? $cm->visible : (!$cm->visible && $section && $section->visible)) {
             return null;
         }
         $item = $gradeitems[$cm->modname . ':' . $cm->instance][0] ?? null;

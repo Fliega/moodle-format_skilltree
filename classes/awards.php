@@ -97,7 +97,7 @@ class awards {
     public static function mastered_tiers(array $tiersections, array $states): array {
         $result = [];
         foreach ($tiersections as $tier => $sectionids) {
-            // Skills whose activities are all hidden cannot be mastered any more, so the others decide.
+            // Skills whose activities were all hidden after somebody had mastered them: the others decide.
             $sectionids = array_filter($sectionids, fn(int $sectionid): bool => empty($states[$sectionid]['waived']));
             $all = true;
             foreach ($sectionids as $sectionid) {

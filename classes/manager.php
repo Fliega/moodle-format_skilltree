@@ -627,10 +627,12 @@ class manager {
         self::delete_orphans($courseid);
         if (!$DB->record_exists('format_skilltree_edges', ['courseid' => $courseid]) && !self::has_edited_nodes($courseid)) {
             self::import_from_availability($courseid);
+            self::remember_subsections($courseid);
             return;
         }
         self::purge_cache($courseid);
         self::ensure_nodes($courseid);
+        self::remember_subsections($courseid);
         $edges = array_values($DB->get_records('format_skilltree_edges', ['courseid' => $courseid]));
         availability_sync::recognise_blocks(self::stored_course($courseid), $edges);
         self::resync($courseid);

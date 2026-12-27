@@ -7,12 +7,12 @@ All notable changes to `format_skilltree` are listed here. Versions follow seman
 Fixed
 
 * Activities in subsections can count for the skill that holds the subsection, for mastery, minimum grades and enforced links. Before, learners could always master the skill without them. The new course setting *Activities in subsections count* decides. It is on in new courses. The update switches it off in existing courses that have such activities, so nobody loses a skill, points or an open section; teachers can switch it on.
-* Hidden activities do not count. Before, a skill with a hidden activity that tracks completion could not be mastered by anybody. Learners who mastered a skill keep it when activities of it are hidden, and a skill with hidden activities only does not hold up a tier or the skills behind it.
+* Hidden activities do not count. Before, a skill with a hidden activity that tracks completion could not be mastered by anybody. Learners who mastered a skill keep it when activities of it are hidden, and such a skill does not hold up a tier or the skills behind it when all its activities are hidden. If nobody has mastered it yet, its hidden activities are treated as not published, and tier and next skills wait for them.
 * A course that is switched to another format and back keeps its map. Before, tiers, XP, positions, recommended links, side-quests and mastery rules were lost. The access restrictions of enforced links are recognised again, also when activities were added, hidden or deleted in the meantime. Before, they could be there twice and stay after the link was removed.
 * Hiding or showing a section updates the stored progress of the learners.
 * Deleting a course also deletes its map, stored progress and mastered tiers. The update removes what earlier versions left behind.
 * Badges linked to a tier that learners had already earned are issued. The background task stopped with an error.
-* Resetting a course with its completion data also removes the mastered tiers, and the reports show the new state. Before, learners could not earn a tier again.
+* Resetting a course with its completion data also removes the mastered tiers, and the reports show the new state. Before, learners could not earn a tier again. Resetting completion data or grades also takes skills whose activities are hidden.
 * Two people opening a course for the first time at the same moment no longer get a database error.
 * Names and descriptions with a "less than" sign, as in "p<0.05", are not cut off in templates, new skills and proposals of the syllabus helper.
 * Course pages in courses with many sections load faster, because sections that are only on the map are no longer prepared. This also removes a script error in the browser console for teachers.

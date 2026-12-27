@@ -244,6 +244,70 @@ final class testout_test extends \advanced_testcase {
     }
 
     /**
+     * Graded activities that nobody has seen yet hold up the skill and what follows, also if another activity is visible.
+     */
+    public function test_graded_activities_not_published_yet(): void {
+        foreach ($this->assigns as $assign) {
+            set_coursemodule_visible($assign->cmid, 0);
+        }
+        $this->save(['masteryrule' => ['type' => 'grade', 'min' => 70], 'nodetier' => 'foundation']);
+        $this->assertFalse($this->is_open(2));
+        $completion = new \completion_info($this->course);
+        $cm = get_fast_modinfo($this->course)->get_cm($this->pagecmid);
+        $completion->update_state($cm, COMPLETION_COMPLETE, (int) $this->student->id);
+        $this->assertNotSame(progress::STATE_MASTERED, $this->state(1));
+        $this->assertSame(progress::STATE_LOCKED, $this->state(2));
+        $this->assertFalse($this->is_open(2));
+        $this->assertSame([], awards::get_user_awards((int) $this->course->id, (int) $this->student->id));
+
+        foreach ($this->assigns as $i => $assign) {
+            set_coursemodule_visible($assign->cmid, 1);
+            $this->grade($i, 90);
+        }
+        manager::resync((int) $this->course->id);
+        $this->assertTrue($this->is_open(2));
+    }
+
+    /**
+     * Hiding the test-out activity leaves the next skill open for who has passed it, by grade and by completion.
+     */
+    public function test_hidden_testout(): void {
+        $testout = (int) $this->assigns[1]->cmid;
+        foreach ([80, 0] as $min) {
+            $this->student = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+            $settings = ['testoutcmid' => $min ? $testout : $this->pagecmid, 'testoutmingrade' => $min];
+            set_coursemodule_visible($settings['testoutcmid'], 0);
+            $this->save($settings);
+            // A test that nobody has seen yet is not named in the restriction.
+            $this->assertStringNotContainsString('"op":"|"', get_fast_modinfo($this->course)->get_section_info(2)->availability);
+
+            set_coursemodule_visible($settings['testoutcmid'], 1);
+            manager::resync((int) $this->course->id);
+            if ($min) {
+                $this->grade(1, 85);
+            } else {
+                $cm = get_fast_modinfo($this->course)->get_cm($this->pagecmid);
+                (new \completion_info($this->course))->update_state($cm, COMPLETION_COMPLETE, (int) $this->student->id);
+            }
+            $this->assertTrue($this->is_open(2));
+            // Somebody who has nothing but the test, as with an activity that was added later.
+            $this->getDataGenerator()->create_module('page', [
+                'course' => $this->course->id, 'section' => 1, 'completion' => COMPLETION_TRACKING_MANUAL,
+            ]);
+            set_coursemodule_visible($settings['testoutcmid'], 0);
+            manager::resync((int) $this->course->id);
+            $this->assertSame(progress::STATE_MASTERED, $this->state(1));
+            $this->assertTrue($this->is_open(2));
+
+            course_update_section($this->course, get_fast_modinfo($this->course)->get_section_info(1), ['visible' => 0]);
+            manager::resync((int) $this->course->id);
+            $this->assertTrue($this->is_open(2));
+            course_update_section($this->course, get_fast_modinfo($this->course)->get_section_info(1), ['visible' => 1]);
+            progress_store::delete_course((int) $this->course->id);
+        }
+    }
+
+    /**
      * A side-quest never locks the main path and does not count for tiers.
      */
     public function test_sidequest_never_blocks(): void {
