@@ -70,6 +70,13 @@ Defaults for new courses are under Site administration > Plugins > Course format
 - Course backups include the map. Finished tiers are not included and are recorded again as students continue; badges must be linked again.
 - Reports and badges for earlier achievements depend on cron.
 
+### Related course formats
+
+- Atlas (format_atlas): several views of one course, such as cards, syllabus, timeline and skill map, with review questions from quiz answers, insights for teachers and master courses. Moodle 4.5 to 5.3. Optional.
+- Pathway Map (format_pathway): one path of activities with points, streaks, a review queue, a leaderboard and team challenges. Moodle 5.0 to 5.3. Optional.
+
+Each is a separate plugin and works without the others.
+
 ## Tags
 
 course format, skill tree, prerequisites, learning path, gamification, badges, progress tracking, learning map
