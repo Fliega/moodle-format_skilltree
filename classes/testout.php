@@ -34,7 +34,7 @@ require_once($CFG->libdir . '/completionlib.php');
  *
  * @package    format_skilltree
  * @author     Fliega
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class testout {

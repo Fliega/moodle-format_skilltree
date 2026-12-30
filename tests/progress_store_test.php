@@ -25,7 +25,7 @@ use format_skilltree\task\refresh_progress;
  * @package    format_skilltree
  * @category   test
  * @author     Fliega
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \format_skilltree\progress_store
  * @covers     \format_skilltree\task\refresh_progress
