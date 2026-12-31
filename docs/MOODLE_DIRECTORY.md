@@ -10,7 +10,7 @@ Course format that draws your sections as a skill map with prerequisites. Studen
 
 ## Description
 
-`Course format` `course/format/skilltree`
+`Course format [course/format/skilltree]`
 
 "Why can't I open this yet?" Skill Tree answers on the course page itself: each section is a skill on a map, and lines show what comes before what. The course format needs no other plugin.
 
