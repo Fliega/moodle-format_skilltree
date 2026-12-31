@@ -10,52 +10,22 @@ Course format that draws your sections as a skill map with prerequisites. Studen
 
 ## Description
 
-"Why can't I open Data structures?"
+`Course format` `course/format/skilltree`
 
-"Because you still have one activity left in Functions."
+"Why can't I open this yet?" Skill Tree answers on the course page itself: each section is a skill on a map, and lines show what comes before what. The course format needs no other plugin.
 
-If you teach a course with restricted sections, you have probably answered this by email. The answer is in the settings, where students cannot see it. Skill Tree is a course format that puts it on the course page: each section becomes a skill on a map, and lines show what comes before what. Teachers draw the lines, students follow them.
+**Highlights**
 
-**A small programming course**
+- **Skill map**: mastered, in progress and locked skills, with the next one recommended
+- **What is missing**: a click on a locked skill shows the open activities
+- **Three kinds of lines**: all skills before, one of them, or only a recommendation
+- **Build it for me**: proposes a map from the sections you have; you check it before students see it
+- **Testing out**: who passes the quiz you name can skip the skill
+- **Side-quests**: extra skills with bonus points that never hold anybody up
+- **Learner progress**: who is stuck, and at which skill most people wait
+- **Works with**: points from Level Up XP (block_xp) can be imported once. Related formats are **format_atlas** with several views and **format_pathway** with one path; each works alone
 
-Take five sections: Variables, Loops, Functions, Data structures and a final project. A student has mastered the first two and done three of the four activities in Functions. On the map, Functions is in progress and Data structures is locked. Click on it, and it says what is missing. After the fourth activity it opens.
-
-A sixth section, Debugging, is useful but not required. Make it a side-quest: it gives extra points and never holds anybody up.
-
-There are three kinds of lines. With "and", all skills before must be mastered. With "or", one of them is enough. "Recommended" only gives advice. The locks are ordinary access restrictions of Moodle, and restrictions you have set yourself are kept.
-
-**Do I have to draw all this by hand?**
-
-No. Switch your course to the format, turn editing on and choose Build it for me. The plugin looks at the order, the names and the restrictions of your sections and proposes a map. It does not read what is in them, so go through the proposal, move things around and add the lines it could not know about. Students see nothing until you select Save map.
-
-**For the student who knows it already**
-
-Allow testing out for a skill and name one activity, usually a quiz, with a grade. Whoever reaches it has mastered the skill, and the next ones open. For all others, a skill is mastered when its tracked activities are complete, or when the grades are high enough. That is your choice for each skill.
-
-**Who is stuck**
-
-The page Learner progress shows how many people have mastered each skill and who has started but completed nothing for 14 days. It also names the skill where most of them are waiting. You can filter by group and download the list.
-
-**Things that may surprise you**
-
-- Moodle opens a section as soon as a grade is saved, even while the grade is hidden. The map waits until students can see it.
-- After you restore a course, the badges have to be linked to the tiers again.
-- Without completion tracking there is no progress to show.
-- I have checked the content for the Moodle app on the server, but I have not used it in the app itself.
-
-People who do not get along with maps can switch to a structured list with the same content. It also suits screen readers and phones.
-
-**Installation and neighbours**
-
-The plugin runs alone. Install it, choose Skill tree as the format of a course and enable completion tracking. Cron has to run for tier badges and reports. If your course has used Level Up XP (block_xp), its points can be imported once; the block is optional and is not changed.
-
-If you would rather have several views of one course, Atlas (format_atlas) does that. Pathway Map (format_pathway) suits a course that runs in one line. Both are separate, and you need neither for Skill Tree.
-
-**Student data**
-
-For each student, the plugin stores the state of the skills, points, finished tiers and the preferred view. All of this is in your Moodle database and covered by the Privacy API. Map templates are visible to other teachers of the site, with the name of the author.
-
-There is an optional helper that turns a syllabus into a map. It appears only if your site has an AI provider, and sends it the pasted text and the section names, but nothing about students.
+*Limits: Progress needs completion tracking. The view for the Moodle app is not yet tried in the app itself.*
 
 ## Pictures
 
