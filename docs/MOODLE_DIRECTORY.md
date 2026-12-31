@@ -1,4 +1,4 @@
-# Listing for the Moodle plugins directory
+# Listing for the Moodle Marketplace
 
 ## Name
 
@@ -6,76 +6,67 @@ Skill tree Course Format: skill map with prerequisites
 
 ## Short summary
 
-Course format that shows sections as a skill map with prerequisites, progress, XP and badges. Turn an existing course into learning paths; students see what is open and what comes next. For Moodle 4.5 to 5.3.
+Course format that draws your sections as a skill map with prerequisites. Students see what is open, what is locked and why. With progress overview, side-quests, XP and badges. Build a map from an existing course. For Moodle 4.5 to 5.3.
 
 ## Description
 
-In a long course page, topic 7 looks just like topic 2. Nothing tells a student that topic 7 builds on topics 2 and 5, or that three topics can be studied in any order. Teachers can set access restrictions, but the structure behind them stays hidden in the settings.
+"Why can't I open Data structures?"
 
-This course format draws the structure. Each section becomes a skill on a map, and lines show what has to be mastered first.
+"Because you still have one activity left in Functions."
 
-### How students use the map
+If you teach a course with restricted sections, you have probably answered this by email. The answer is in the settings, where students cannot see it. Skill Tree is a course format that puts it on the course page: each section becomes a skill on a map, and lines show what comes before what. Teachers draw the lines, students follow them.
 
-They see which skills are mastered, in progress, available or locked, and which one is recommended next. A click opens the summary, the prerequisites and the activities of a skill. Those who prefer text switch to a structured list with the same content; it also suits screen readers and small screens. In the Moodle App, a Skills tab shows the progress.
+**A small programming course**
 
-Skills give experience points and belong to a tier: foundation, core, elective or capstone. A finished tier can award a course badge.
+Take five sections: Variables, Loops, Functions, Data structures and a final project. A student has mastered the first two and done three of the four activities in Functions. On the map, Functions is in progress and Data structures is locked. Click on it, and it says what is missing. After the fourth activity it opens.
 
-### How teachers build it
+A sixth section, Debugging, is useful but not required. Make it a side-quest: it gives extra points and never holds anybody up.
 
-- Let Auto-Build propose a map from the sections and restrictions you already have, then correct it.
-- Or select Link skills and click the skills in the order students should take them. Skills that would create a loop are faded.
-- Mark optional topics as side-quests. They give bonus points and never block the main path.
-- Allow testing out: a student who reaches, for example, 80% in one quiz masters the whole skill.
-- Choose whether all linked skills are needed, one of several is enough, or a link is only a recommendation.
-- Decide whether completed activities or a minimum grade count as mastery.
-- Pick a layout, such as specialisation tracks or a milestone path, and a look: cards, metro or night sky.
+There are three kinds of lines. With "and", all skills before must be mastered. With "or", one of them is enough. "Recommended" only gives advice. The locks are ordinary access restrictions of Moodle, and restrictions you have set yourself are kept.
 
-Students see changes only after Save map. A finished map can be saved as a template, used in other courses or moved to another site as a file. Templates contain the structure of the map but no activities.
+**Do I have to draw all this by hand?**
 
-### Using it in an existing course
+No. Switch your course to the format, turn editing on and choose Build it for me. The plugin looks at the order, the names and the restrictions of your sections and proposes a map. It does not read what is in them, so go through the proposal, move things around and add the lines it could not know about. Students see nothing until you select Save map.
 
-The format uses ordinary sections, activity completion and access restrictions, so gradebook and reports work as before. When you switch a course to it, sections, activities and grades stay as they are. Completion and grade restrictions can become links, and suggestions point out what is missing, for example a topic without completion tracking. Nothing changes for students until you save. When a prerequisite is enforced, the format adds the matching restriction to the section and keeps the ones you have set yourself.
+**For the student who knows it already**
 
-If the course used the Level Up XP block, its points can be imported once, so that nobody starts from zero. The block is not changed.
+Allow testing out for a skill and name one activity, usually a quiz, with a grade. Whoever reaches it has mastered the skill, and the next ones open. For all others, a skill is mastered when its tracked activities are complete, or when the grades are high enough. That is your choice for each skill.
 
-### Following the progress of a class
+**Who is stuck**
 
-The Learner progress page lists how far each student is, which skill most people are stuck on, and who has started something but completed nothing for 14 days. The list can be filtered by group and downloaded. For analyses across courses, the plugin adds the source Skill progress to custom reports.
+The page Learner progress shows how many people have mastered each skill and who has started but completed nothing for 14 days. It also names the skill where most of them are waiting. You can filter by group and download the list.
 
-### Rights in the course
+**Things that may surprise you**
 
-Editing teachers and managers arrange the map and save templates. Non-editing teachers can view the progress of students but not change the map. Only managers can delete templates of other people. With separate groups, teachers without access to all groups see only their own.
+- Moodle opens a section as soon as a grade is saved, even while the grade is hidden. The map waits until students can see it.
+- After you restore a course, the badges have to be linked to the tiers again.
+- Without completion tracking there is no progress to show.
+- I have checked the content for the Moodle app on the server, but I have not used it in the app itself.
 
-### Stored data
+People who do not get along with maps can switch to a structured list with the same content. It also suits screen readers and phones.
 
-For each student, the format stores the state of each skill, points, finished tiers and the preferred view. Imported points are kept as one number per student. Templates keep the name of their author and are visible to other teachers of the site. All student data stays in your Moodle database. The Privacy API covers export and deletion; after a deletion request, a template remains without its author.
+**Installation and neighbours**
 
-### Optional syllabus helper
+The plugin runs alone. Install it, choose Skill tree as the format of a course and enable completion tracking. Cron has to run for tier badges and reports. If your course has used Level Up XP (block_xp), its points can be imported once; the block is optional and is not changed.
 
-If your site has an AI provider set up in Moodle, teachers can paste a syllabus and get a proposed map to check. The text and the section names then go to that provider; student data does not. Without a provider, the helper is not shown, and everything else works without it.
+If you would rather have several views of one course, Atlas (format_atlas) does that. Pathway Map (format_pathway) suits a course that runs in one line. Both are separate, and you need neither for Skill Tree.
 
-### Setting up a course
+**Student data**
 
-1. Install the plugin. It has no dependencies.
-2. In the course settings, set the course format to Skill tree and enable completion tracking.
-3. Give the activities completion conditions. Without them, a skill cannot be mastered by completion.
-4. Turn editing on, choose Build it for me or link the skills yourself, and select Save map.
+For each student, the plugin stores the state of the skills, points, finished tiers and the preferred view. All of this is in your Moodle database and covered by the Privacy API. Map templates are visible to other teachers of the site, with the name of the author.
 
-Defaults for new courses are under Site administration > Plugins > Course formats > Skill tree.
+There is an optional helper that turns a syllabus into a map. It appears only if your site has an AI provider, and sends it the pasted text and the section names, but nothing about students.
 
-### Limits
+## Pictures
 
-- A hidden grade does not count on the map until it is released, but Moodle restrictions already use it.
-- The progress page considers prerequisites and hidden sections, but no other access restrictions.
-- Course backups include the map. Finished tiers are not included and are recorded again as students continue; badges must be linked again.
-- Reports and badges for earlier achievements depend on cron.
+The first picture is the header drawing of the README as a still PNG. The others are screenshots of a running Moodle, in this order:
 
-### Related course formats
-
-- Atlas (format_atlas): several views of one course, such as cards, syllabus, timeline and skill map, with review questions from quiz answers, insights for teachers and master courses. Moodle 4.5 to 5.3. Optional.
-- Pathway Map (format_pathway): one path of activities with points, streaks, a review queue, a leaderboard and team challenges. Moodle 5.0 to 5.3. Optional.
-
-Each is a separate plugin and works without the others.
+1. Skill Tree. Variables and Loops are mastered, Functions is in progress with three of four activities. Data structures waits for Functions, and the final project is locked. Debugging is a side-quest that never blocks.
+2. A course as a skill map: green skills are mastered, blue ones are open, grey ones are locked until the skill before is done.
+3. The details of one skill: a quiz to show that one knows the topic already, the activities that belong to it, and what it unlocks.
+4. The same idea drawn like a metro map, with coloured lines for the specialisations and one final project where they meet.
+5. The editor for teachers: select one skill after the other to connect them. Skills that would create a loop are faded.
+6. The Auto-Build dialog turns the sections of an existing course into a map, as a recommended order or with locks.
 
 ## Tags
 
