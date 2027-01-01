@@ -140,4 +140,30 @@ final class xp_import_test extends \advanced_testcase {
         assign_capability('block/xp:viewreport', CAP_PROHIBIT, $roleid, $context, true);
         $this->assertFalse(xp_import::is_available($this->course));
     }
+
+    /**
+     * A group that is only for messages gives a teacher no access to the imported points of its members.
+     */
+    public function test_group_without_participation(): void {
+        global $DB;
+        $generator = $this->getDataGenerator();
+        $courseid = (int) $this->course->id;
+        $DB->set_field('course', 'groupmode', SEPARATEGROUPS, ['id' => $courseid]);
+        $learner = $generator->create_and_enrol($this->course, 'student');
+        $roleid = $generator->create_role(['archetype' => 'editingteacher']);
+        assign_capability('moodle/site:accessallgroups', CAP_PROHIBIT, $roleid, \context_course::instance($courseid), true);
+        $teacher = $generator->create_user();
+        $generator->enrol_user($teacher->id, $courseid, $roleid);
+        $group = $generator->create_group(['courseid' => $courseid, 'participation' => 0]);
+        groups_add_member($group, $learner);
+        groups_add_member($group, $teacher);
+        $DB->insert_record(xp_import::TABLE, (object) [
+            'courseid' => $courseid, 'userid' => $learner->id, 'xp' => 40, 'timecreated' => time(),
+        ]);
+        $this->setUser($teacher);
+        $course = get_course($courseid);
+        $this->assertSame(0, xp_import::imported($course)['learners']);
+        xp_import::undo($course);
+        $this->assertSame(40, xp_import::points($courseid)[$learner->id]);
+    }
 }

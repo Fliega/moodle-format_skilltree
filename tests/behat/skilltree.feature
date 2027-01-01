@@ -53,3 +53,29 @@ Feature: Skill map in the Skill tree course format
     And I log out
     And I am on the "CS101" "Course" page logged in as "student1"
     Then I should see "Requires Skill 1" in the "[data-region='st-map']" "css_element"
+
+  Scenario: A map stays on the page when the login has ended
+    Given I am on the "CS101" "Course" page logged in as "teacher1"
+    And I turn editing mode on
+    And I click on "Skill 2" "button" in the "[data-region='st-map']" "css_element"
+    And I set the field with xpath "//input[@data-field='name']" to "Loops with p<0.05"
+    And the session of "teacher1" ends beside the skill map
+    When I click on "Save map" "button"
+    Then I should see "Your login has ended."
+    And I should see "Loops with p<0.05" in the "[data-region='st-map']" "css_element"
+    And I should see "Unsaved changes"
+
+  Scenario: The map of a colleague is replaced only after a warning
+    Given I am on the "CS101" "Course" page logged in as "teacher1"
+    And I turn editing mode on
+    And I click on "Skill 2" "button" in the "[data-region='st-map']" "css_element"
+    And I set the field with xpath "//input[@data-field='name']" to "Loops with p<0.05"
+    When another teacher saves the skill map of "CS101" with a link from section "1" to section "3"
+    And I click on "Save map" "button"
+    Then I should see "Somebody else has saved this map since you opened it."
+    And I should not see "Skill map saved."
+    When I click on "Save map" "button"
+    Then I should see "Skill map saved."
+    And I should not see "Somebody else has saved this map"
+    And I reload the page
+    And I should see "Loops with p< 0.05" in the "[data-region='st-map']" "css_element"

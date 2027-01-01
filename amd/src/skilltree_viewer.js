@@ -22,9 +22,8 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Ajax from 'core/ajax';
-import Notification from 'core/notification';
 import Pending from 'core/pending';
+import {request} from 'format_skilltree/request';
 
 /** @type {number} Height of the row of buttons on the map in pixels. */
 const TOOLS_HEIGHT = 48;
@@ -378,10 +377,10 @@ class Viewer {
         }
         if (save) {
             const pending = new Pending('format_skilltree/viewer:view');
-            Promise.resolve(Ajax.call([{
-                methodname: 'core_user_update_user_preferences',
-                args: {preferences: [{type: 'format_skilltree_view', value: this.root.dataset.view}]},
-            }])[0]).catch(Notification.exception).finally(() => pending.resolve());
+            // The view has changed already. That it is not remembered for the next visit is no reason to interrupt anybody.
+            request('core_user_update_user_preferences', {
+                preferences: [{type: 'format_skilltree_view', value: this.root.dataset.view}],
+            }).catch((error) => window.console.warn(error)).finally(() => pending.resolve());
         }
     }
 

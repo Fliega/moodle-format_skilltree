@@ -86,6 +86,11 @@ if ($action === 'export') {
     send_file(templates::export($template), templates::export_filename($template), 0, 0, true, true, 'application/json');
 }
 
+if ($action === 'delete' && $confirm && !$DB->record_exists(templates::TABLE, ['id' => $templateid])) {
+    // A second click, or somebody else was quicker. The template is gone, as asked for.
+    redirect($url);
+}
+
 if ($action === 'apply' || $action === 'delete') {
     $template = $DB->get_record(templates::TABLE, ['id' => $templateid], '*', MUST_EXIST);
     if ($action === 'apply') {

@@ -183,7 +183,7 @@ class xp_import {
         if (!$isseparate || has_capability('moodle/site:accessallgroups', context_course::instance($course->id))) {
             return ['1 = 1', []];
         }
-        $groups = array_keys(groups_get_all_groups($course->id, $USER->id, $course->defaultgroupingid));
+        $groups = array_keys(groups_get_all_groups($course->id, $USER->id, $course->defaultgroupingid, 'g.*', false, true));
         if (!$groups) {
             return ['1 = 0', []];
         }

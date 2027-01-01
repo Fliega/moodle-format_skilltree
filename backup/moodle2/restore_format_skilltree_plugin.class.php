@@ -91,23 +91,12 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
         global $DB;
         $data = (object) $data;
         $sectionid = (int) $this->task->get_sectionid();
-        $record = (object) [
-            'courseid' => (int) $this->task->get_courseid(),
-            'sectionid' => $sectionid,
-            'posx' => (int) $data->posx,
-            'posy' => (int) $data->posy,
-            'nodetier' => in_array($data->nodetier, manager::TIERS, true) ? $data->nodetier : 'core',
-            'icon' => $data->icon === null || $data->icon === '' ? null : clean_param($data->icon, PARAM_ALPHANUMEXT),
-            'colorhex' => preg_match('/^#[0-9a-f]{6}$/', (string) $data->colorhex) ? $data->colorhex : null,
-            'xppoints' => (int) $data->xppoints,
-            'masteryrule' => manager::clean_rule($data->masteryrule),
-            'issidequest' => empty($data->issidequest) ? 0 : 1,
-            'testoutcmid' => null,
-            'testoutmingrade' => null,
-            'countsubsections' => empty($data->countsubsections) ? 0 : 1,
-            'timecreated' => (int) $data->timecreated,
-            'timemodified' => (int) $data->timemodified,
-        ];
+        // The same limits as in the editor: a backup file can be changed by hand.
+        $record = manager::clean_node(['sectionid' => $sectionid, 'testoutcmid' => 0] + (array) $data);
+        $record->courseid = (int) $this->task->get_courseid();
+        $record->countsubsections = empty($data->countsubsections) ? 0 : 1;
+        $record->timecreated = (int) $data->timecreated;
+        $record->timemodified = (int) $data->timemodified;
         $existing = $DB->get_field('format_skilltree_nodes', 'id', ['sectionid' => $sectionid]);
         if ($existing) {
             $record->id = $existing;
@@ -321,7 +310,7 @@ class restore_format_skilltree_plugin extends restore_format_plugin {
      */
     protected function remap_node(stdClass $node): stdClass {
         if (isset($node->c) && is_array($node->c)) {
-            $node->c = array_map([$this, 'remap_node'], $node->c);
+            $node->c = array_map([$this, 'remap_node'], array_values(array_filter($node->c, 'is_object')));
             return $node;
         }
         if (($node->type ?? '') === 'completion' && !empty($node->cm)) {

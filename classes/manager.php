@@ -430,12 +430,86 @@ class manager {
      *                     issidequest, testoutcmid, testoutmingrade.
      * @param array $edges Edge data: fromsectionid, tosectionid, edgetype, syncavailability.
      * @param string $source What made the change: editor, import, layout or template.
+     * @param int|null $revision Revision the changes are based on, null to replace whatever is there.
      * @return array Lint issues that do not block saving.
-     * @throws moodle_exception When the graph is invalid.
+     * @throws moodle_exception When the graph is invalid, or somebody else has saved a newer one.
      */
-    public static function save_graph(int $courseid, array $nodes, array $edges, string $source = 'editor'): array {
-        global $DB;
+    public static function save_graph(
+        int $courseid,
+        array $nodes,
+        array $edges,
+        string $source = 'editor',
+        ?int $revision = null
+    ): array {
         self::ensure_nodes($courseid);
+        return self::with_lock('save_' . $courseid, function () use ($courseid, $nodes, $edges, $source, $revision): array {
+            if ($revision !== null && $revision < self::revision($courseid)) {
+                throw new moodle_exception('error:changed', 'format_skilltree');
+            }
+            return self::replace_graph($courseid, $nodes, $edges, $source);
+        });
+    }
+
+    /**
+     * Time of the last saving of the map, 0 when nobody has saved it.
+     *
+     * New sections get a card of their own without anybody saving the map. It counts only after its first change, and
+     * deleting a section does not count either: neither replaces the work of somebody.
+     *
+     * @param int $courseid Course id.
+     * @return int
+     */
+    public static function revision(int $courseid): int {
+        global $DB;
+        $nodes = $DB->get_field_select(
+            'format_skilltree_nodes',
+            'MAX(timemodified)',
+            'courseid = ? AND timemodified > timecreated',
+            [$courseid]
+        );
+        $edges = $DB->get_field_select('format_skilltree_edges', 'MAX(timemodified)', 'courseid = ?', [$courseid]);
+        return max((int) $nodes, (int) $edges);
+    }
+
+    /**
+     * Takes sections out that were deleted while the editor was open, for example in the list below the map.
+     *
+     * Sections of other courses stay in, and {@see validate()} refuses them.
+     *
+     * @param int[] $sectionids Sections of the course.
+     * @param array $nodes Clean nodes.
+     * @param array $edges Clean edges.
+     * @return array The nodes and the edges that are left.
+     */
+    protected static function without_deleted(array $sectionids, array $nodes, array $edges): array {
+        global $DB;
+        $used = array_merge(array_column($nodes, 'sectionid'), ...self::links($edges));
+        $foreign = array_diff(array_unique($used), $sectionids);
+        if (!$foreign) {
+            return [$nodes, $edges];
+        }
+        [$sql, $params] = $DB->get_in_or_equal($foreign);
+        $gone = array_flip(array_diff($foreign, $DB->get_fieldset_select('course_sections', 'id', "id {$sql}", $params)));
+        return [
+            array_values(array_filter($nodes, fn(stdClass $node): bool => !isset($gone[$node->sectionid]))),
+            array_values(array_filter(
+                $edges,
+                fn(stdClass $edge): bool => !isset($gone[$edge->fromsectionid]) && !isset($gone[$edge->tosectionid])
+            )),
+        ];
+    }
+
+    /**
+     * Stores a graph in place of the old one.
+     *
+     * @param int $courseid Course id.
+     * @param array $nodes Node data.
+     * @param array $edges Edge data.
+     * @param string $source What made the change.
+     * @return array Lint issues that do not block saving.
+     */
+    protected static function replace_graph(int $courseid, array $nodes, array $edges, string $source): array {
+        global $DB;
         $sectionids = self::section_ids($courseid);
         $cleannodes = array_map([self::class, 'clean_node'], $nodes);
         $existing = $DB->get_records(
@@ -444,8 +518,10 @@ class manager {
             '',
             'sectionid, id, issidequest'
         );
+        $cleanedges = array_map([self::class, 'clean_edge'], $edges);
+        [$cleannodes, $cleanedges] = self::without_deleted($sectionids, $cleannodes, $cleanedges);
         self::check_testouts($courseid, $cleannodes);
-        $cleanedges = self::free_main_path(array_map([self::class, 'clean_edge'], $edges), $cleannodes, $existing);
+        $cleanedges = self::free_main_path($cleanedges, $cleannodes, $existing);
         $issues = self::validate($sectionids, $cleannodes, $cleanedges);
 
         $transaction = $DB->start_delegated_transaction();

@@ -23,12 +23,12 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Ajax from 'core/ajax';
 import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {add as addToast} from 'core/toast';
 import {getString} from 'core/str';
 import {render as renderTemplate} from 'core/templates';
+import {clear, prepare, request, tell} from 'format_skilltree/request';
 import {init as initViewer, edgeMidpoint, edgePath, edgePoints, reducedMotion} from 'format_skilltree/skilltree_viewer';
 
 /** @type {number} Grid size in pixels. */
@@ -70,6 +70,18 @@ const TYPE_LABELS = {
 const snap = (value) => Math.max(0, Math.round(value / GRID) * GRID);
 
 /**
+ * Whole number from the page. Zero is a value of its own, for example the lowest grade of a rule.
+ *
+ * @param {string} value Text of the attribute.
+ * @param {number} missing Number to use when there is none.
+ * @returns {number}
+ */
+const whole = (value, missing) => {
+    const number = parseInt(value, 10);
+    return Number.isNaN(number) ? missing : number;
+};
+
+/**
  * The editor of one skill map.
  */
 class Editor {
@@ -100,6 +112,12 @@ class Editor {
         this.rubber = null;
         this.undoStack = [];
         this.undoKey = '';
+        this.assisting = false;
+        // Number of the latest refresh of the inspector. It loads texts, and the teacher may have chosen another skill by then.
+        this.refreshes = 0;
+        // Time of the last saving this page knows, null to save whatever others have done.
+        this.revision = whole(this.root.dataset.revision, null);
+        this.problems = this.root.querySelector('[data-region="st-problems"]');
         this.testouts = JSON.parse(this.root.dataset.testouts || '{}');
         this.canOverride = !!(this.inspector && this.inspector.querySelector('[data-field="testout"]'));
     }
@@ -108,6 +126,7 @@ class Editor {
      * Reads the map from the page and wires events.
      */
     async start() {
+        prepare();
         this.viewer.nodes().forEach((el) => {
             const id = el.dataset.sectionid;
             this.nodes.set(id, {
@@ -125,7 +144,7 @@ class Editor {
                 color: el.dataset.color,
                 xp: parseInt(el.dataset.xp, 10) || 0,
                 rule: el.dataset.rule,
-                rulemin: parseInt(el.dataset.rulemin, 10) || 80,
+                rulemin: whole(el.dataset.rulemin, 80),
                 sidequest: el.dataset.sidequest === '1',
                 testout: parseInt(el.dataset.testout, 10) || 0,
                 testoutmin: parseInt(el.dataset.testoutmin, 10) || 0,
@@ -281,11 +300,20 @@ class Editor {
      * @param {string} name Function of the assistant module.
      */
     assist(name) {
+        if (this.assisting) {
+            // The dialog takes a moment to appear, and a second click must not open another one.
+            return;
+        }
+        this.assisting = true;
+        clear(this.problems);
         const pending = new Pending('format_skilltree/editor:assist');
         import('format_skilltree/skilltree_assistant')
             .then((assistant) => assistant[name](this))
-            .catch(Notification.exception)
-            .finally(() => pending.resolve());
+            .catch((error) => tell(this.problems, error))
+            .finally(() => {
+                this.assisting = false;
+                pending.resolve();
+            });
     }
 
     /**
@@ -914,11 +942,15 @@ class Editor {
         if (!this.selected || !this.inspector) {
             return;
         }
+        const refresh = ++this.refreshes;
         const node = this.nodes.get(this.selected);
         const field = (name) => this.inspector.querySelector(`[data-field="${name}"]`);
         this.inspector.querySelector('[data-region="st-inspector-name"]').textContent = node.name;
-        this.inspector.querySelector('[data-region="st-inspector-section"]').textContent =
-            await getString('sectioninfo', 'format_skilltree', {num: node.sectionnum, total: node.total});
+        const info = await getString('sectioninfo', 'format_skilltree', {num: node.sectionnum, total: node.total});
+        if (refresh !== this.refreshes) {
+            return;
+        }
+        this.inspector.querySelector('[data-region="st-inspector-section"]').textContent = info;
         const open = this.inspector.querySelector('[data-region="st-inspector-open"]');
         open.href = `${M.cfg.wwwroot}/course/view.php?id=${this.courseid}#section-${node.sectionnum}`;
         if (document.activeElement !== field('name')) {
@@ -933,6 +965,9 @@ class Editor {
         field('sidequest').checked = node.sidequest;
         if (this.canOverride) {
             await this.renderTestout(node);
+            if (refresh !== this.refreshes) {
+                return;
+            }
         }
         this.inspector.querySelectorAll('.st-swatch').forEach((swatch) => {
             swatch.setAttribute('aria-checked', swatch.dataset.color === node.color ? 'true' : 'false');
@@ -942,13 +977,20 @@ class Editor {
         const required = incoming.filter((edge) => edge.type !== 'recommended');
         field('condition').value = required.some((edge) => edge.type === 'or') ? 'or' : 'and';
         field('sync').checked = required.length ? required.some((edge) => edge.sync) : this.syncDefault;
-        await this.renderChips(incoming);
+        const chips = await this.chips(incoming);
+        if (refresh !== this.refreshes) {
+            return;
+        }
+        this.inspector.querySelector('[data-region="st-links-in"]').replaceChildren(...chips);
         this.renderChoices(incoming);
 
         const unlocks = this.edges.filter((edge) => edge.from === node.id).map((edge) => this.nodes.get(edge.to).name);
-        this.inspector.querySelector('[data-region="st-unlocks"]').textContent = unlocks.length
+        const next = unlocks.length
             ? await getString('unlocksnext', 'format_skilltree', unlocks.join(', '))
             : await getString('nounlocks', 'format_skilltree');
+        if (refresh === this.refreshes) {
+            this.inspector.querySelector('[data-region="st-unlocks"]').textContent = next;
+        }
     }
 
     /**
@@ -965,14 +1007,17 @@ class Editor {
             // The activity was moved or lost its grade and tracking. It stays listed, so that the teacher can see and change it.
             options.unshift(new Option(await getString('testout_missing', 'format_skilltree'), node.testout, false, true));
         }
+        const hint = await getString(options.length ? 'testout_hint' : 'testout_none', 'format_skilltree');
+        if (this.selected !== node.id) {
+            return;
+        }
         field('testoutcmid').replaceChildren(...options);
         field('testout').checked = node.testout > 0;
         field('testout').disabled = !choices.length && !node.testout;
         field('testoutmin').value = node.testoutmin || 80;
         this.inspector.querySelector('[data-region="st-testout"]').hidden = !node.testout;
         this.inspector.querySelector('[data-region="st-testoutmin"]').hidden = !chosen || !chosen.graded;
-        this.inspector.querySelector('[data-region="st-testout-hint"]').textContent =
-            await getString(options.length ? 'testout_hint' : 'testout_none', 'format_skilltree');
+        this.inspector.querySelector('[data-region="st-testout-hint"]').textContent = hint;
     }
 
     /**
@@ -989,12 +1034,12 @@ class Editor {
     }
 
     /**
-     * Lists the prerequisites of the selected skill as removable chips.
+     * The prerequisites of the selected skill as removable chips.
      *
      * @param {Object[]} incoming Links into the selected skill.
+     * @returns {Promise<HTMLElement[]>}
      */
-    async renderChips(incoming) {
-        const list = this.inspector.querySelector('[data-region="st-links-in"]');
+    async chips(incoming) {
         const chips = [];
         for (const edge of incoming) {
             const name = this.nodes.get(edge.from).name;
@@ -1020,7 +1065,7 @@ class Editor {
             empty.textContent = await getString('noprerequisites', 'format_skilltree');
             chips.push(empty);
         }
-        list.replaceChildren(...chips);
+        return chips;
     }
 
     /**
@@ -1227,12 +1272,10 @@ class Editor {
      */
     async tidy() {
         const pending = new Pending('format_skilltree/editor:tidy');
+        clear(this.problems);
         try {
             const mode = this.root.querySelector('[data-region="st-layout-mode"]').value;
-            const result = await Promise.resolve(Ajax.call([{
-                methodname: 'format_skilltree_auto_layout',
-                args: {courseid: this.courseid, treemode: mode},
-            }])[0]);
+            const result = await request('format_skilltree_auto_layout', {courseid: this.courseid, treemode: mode});
             const targets = result.positions.filter((p) => this.nodes.has(String(p.sectionid)));
             this.remember();
             await this.animate(targets);
@@ -1242,7 +1285,7 @@ class Editor {
             this.viewer.fit();
             this.viewer.announce(await getString('tidied', 'format_skilltree'));
         } catch (error) {
-            Notification.exception(error);
+            tell(this.problems, error);
         } finally {
             pending.resolve();
         }
@@ -1295,6 +1338,7 @@ class Editor {
         const pending = new Pending('format_skilltree/editor:save');
         const button = this.root.querySelector('[data-action="st-save"]');
         button.disabled = true;
+        clear(this.problems);
         const changes = this.changes;
         try {
             const nodes = [...this.nodes.values()].map((node) => ({
@@ -1315,18 +1359,20 @@ class Editor {
                 edgetype: edge.type,
                 syncavailability: edge.sync,
             }));
-            const calls = [{methodname: 'format_skilltree_save_graph', args: {courseid: this.courseid, nodes, edges}}];
             const renamed = [...this.nodes.values()].filter((node) => node.name !== node.savedName)
                 .map((node) => ({node, id: node.id, name: node.name}));
-            renamed.forEach((node) => calls.push({
-                methodname: 'core_update_inplace_editable',
-                args: {component: 'format_skilltree', itemtype: 'sectionname', itemid: parseInt(node.id, 10), value: node.name},
-            }));
-            const results = await Promise.all(Ajax.call(calls).map((call) => Promise.resolve(call)));
-            renamed.forEach(({node, name}) => {
-                node.savedName = name;
+            const result = await request('format_skilltree_save_graph', {
+                courseid: this.courseid, nodes, edges, revision: this.revision,
             });
-            await this.showIssues(results[0].issues);
+            this.revision = result.revision;
+            // One after the other: each name rebuilds the course, and a name that was stored is not sent again.
+            for (const {node, id, name} of renamed) {
+                await request('core_update_inplace_editable', {
+                    component: 'format_skilltree', itemtype: 'sectionname', itemid: parseInt(id, 10), value: name,
+                });
+                node.savedName = name;
+            }
+            await this.showIssues(result.issues);
             // Changes made while a slow server was saving are still unsaved.
             this.dirty = this.changes !== changes;
             this.root.querySelector('[data-region="st-dirty"]').hidden = !this.dirty;
@@ -1338,7 +1384,11 @@ class Editor {
             }
             return true;
         } catch (error) {
-            Notification.exception(error);
+            if (error.errorcode === 'error:changed') {
+                // The teacher has been told. Saving once more is the decision to replace the other map.
+                this.revision = null;
+            }
+            tell(this.problems, error);
             return false;
         } finally {
             button.disabled = false;

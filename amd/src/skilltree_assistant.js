@@ -22,7 +22,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import Ajax from 'core/ajax';
 import CustomEvents from 'core/custom_interaction_events';
 import ModalEvents from 'core/modal_events';
 import ModalSaveCancel from 'core/modal_save_cancel';
@@ -30,21 +29,13 @@ import Notification from 'core/notification';
 import Pending from 'core/pending';
 import {getString} from 'core/str';
 import {renderForPromise} from 'core/templates';
+import {clear, LONG_TIMEOUT, request, tell} from 'format_skilltree/request';
 
 /** @type {number} Skills per row under the map. */
 const PER_ROW = 5;
 
 /** @type {number} Distance between the skills under the map. */
 const STEP = 40;
-
-/**
- * Calls one web service.
- *
- * @param {string} methodname Name of the service.
- * @param {Object} args Arguments.
- * @returns {Promise}
- */
-const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
 
 /**
  * Opens a dialog with a form.
@@ -70,11 +61,12 @@ const openForm = async(title, template, context, button, submit) => {
         e.preventDefault();
         const pending = new Pending('format_skilltree/assistant:submit');
         modal.setButtonDisabled('save', true);
+        clear(modal.getBody()[0]);
         Promise.resolve(submit(modal.getBody()[0], modal))
             .then((done) => (done === false ? modal.setButtonDisabled('save', false) : modal.destroy()))
             .catch((error) => {
                 modal.setButtonDisabled('save', false);
-                return Notification.exception(error);
+                tell(modal.getBody()[0], error);
             })
             .finally(() => pending.resolve());
     });
@@ -108,7 +100,7 @@ export const autobuild = (editor) => {
     const hasprogress = editor.root.dataset.hasprogress === '1';
     const context = {links: editor.edges.length, hasprogress, lock: editor.syncDefault && !hasprogress};
     return openForm('autobuild', 'autobuild_form', context, 'autobuild_button', async(body) => {
-        const result = await call('format_skilltree_autobuild_graph', {
+        const result = await request('format_skilltree_autobuild_graph', {
             courseid: editor.courseid,
             includeempty: body.querySelector('[name="includeempty"]').checked,
             enforce: body.querySelector('[name="enforce"]:checked').value === '1',
@@ -143,7 +135,7 @@ const createSkills = async(editor, skills, links) => {
     if (editor.dirty && !await editor.save()) {
         return false;
     }
-    await call('format_skilltree_create_skills', {courseid: editor.courseid, skills, links});
+    await request('format_skilltree_create_skills', {courseid: editor.courseid, skills, links}, LONG_TIMEOUT);
     window.location.reload();
     return true;
 };
@@ -235,11 +227,11 @@ const askSyllabus = (editor) => {
         status.textContent = await getString('syllabus_wait', 'format_skilltree');
         let result = null;
         try {
-            result = await call('format_skilltree_ai_generate_graph', {
+            result = await request('format_skilltree_ai_generate_graph', {
                 courseid: editor.courseid,
                 syllabustext: input.value,
                 mode,
-            });
+            }, LONG_TIMEOUT);
         } catch (error) {
             // The text stays in the dialog, so that nothing has to be pasted twice.
             status.textContent = error.message;

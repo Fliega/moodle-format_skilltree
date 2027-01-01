@@ -275,4 +275,100 @@ final class external_test extends \externallib_advanced_testcase {
         $result = auto_layout::execute((int) $this->course->id, 'nonsense');
         $this->assertSame('dag', $result['treemode']);
     }
+
+    /**
+     * A map that a colleague has saved meanwhile is replaced only on request, and new sections are no such change.
+     */
+    public function test_map_saved_by_somebody_else(): void {
+        global $DB;
+        $this->setUser($this->teacher);
+        $courseid = (int) $this->course->id;
+        $link = fn(int $from, int $to): array => [
+            'fromsectionid' => $this->sections[$from],
+            'tosectionid' => $this->sections[$to],
+            'edgetype' => 'and',
+            'syncavailability' => false,
+        ];
+        $clean = function (array $edges, ?int $revision) use ($courseid): array {
+            $result = save_graph::execute($courseid, [], $edges, $revision);
+            return external_api::clean_returnvalue(save_graph::execute_returns(), $result);
+        };
+        get_graph::execute($courseid);
+        $opened = manager::revision($courseid);
+        $this->assertSame(0, $opened);
+
+        // A section that was added below the map is the work of nobody else.
+        course_create_section($courseid);
+        get_graph::execute($courseid);
+        $first = $clean([$link(1, 2)], $opened)['revision'];
+        $this->assertGreaterThanOrEqual($first, $clean([$link(1, 2)], $first)['revision']);
+        $first = manager::revision($courseid);
+
+        // A colleague saves a minute later.
+        $DB->set_field('format_skilltree_edges', 'timemodified', $first + 60, ['courseid' => $courseid]);
+        try {
+            $clean([$link(2, 3)], $first);
+            $this->fail('The links of the colleague are gone.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:changed', $e->errorcode);
+        }
+        $this->assertSame([[$this->sections[1], $this->sections[2]]], manager::links(manager::get_graph($courseid)['edges']));
+        $clean([$link(2, 3)], null);
+        $this->assertSame([[$this->sections[2], $this->sections[3]]], manager::links(manager::get_graph($courseid)['edges']));
+    }
+
+    /**
+     * A section that was deleted below the map does not stop saving, one of another course does.
+     */
+    public function test_save_after_section_was_deleted(): void {
+        $this->setUser($this->teacher);
+        $courseid = (int) $this->course->id;
+        $nodes = array_map(
+            fn(int $id): array => ['sectionid' => $id, 'posx' => 400, 'posy' => 20],
+            array_values($this->sections)
+        );
+        $edge = fn(int $from, int $to): array => [
+            'fromsectionid' => $from, 'tosectionid' => $to, 'edgetype' => 'and', 'syncavailability' => true,
+        ];
+        $edges = [$edge($this->sections[1], $this->sections[2]), $edge($this->sections[2], $this->sections[3])];
+        course_delete_section($this->course, 3, true);
+        $this->assertTrue($this->save($nodes, $edges)['saved']);
+        $graph = manager::get_graph($courseid);
+        $this->assertSame([[$this->sections[1], $this->sections[2]]], manager::links($graph['edges']));
+        $this->assertSame(400, (int) $graph['nodes'][$this->sections[1]]->posx);
+
+        $other = $this->getDataGenerator()->create_course(['format' => 'skilltree', 'numsections' => 1]);
+        $foreign = (int) get_fast_modinfo($other)->get_section_info(1)->id;
+        $this->expectExceptionObject(new \moodle_exception('error:unknownsection', 'format_skilltree', '', $foreign));
+        $this->save([['sectionid' => $foreign, 'posx' => 0, 'posy' => 0]], []);
+    }
+
+    /**
+     * A name from the editor keeps its signs and its languages.
+     *
+     * @dataProvider name_provider
+     * @param string $name Name as typed.
+     * @param string $stored Name as stored.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('name_provider')]
+    public function test_names_from_the_editor(string $name, string $stored): void {
+        global $DB;
+        $this->setUser($this->teacher);
+        component_callback('format_skilltree', 'inplace_editable', ['sectionname', $this->sections[1], $name]);
+        $this->assertSame($stored, $DB->get_field('course_sections', 'name', ['id' => $this->sections[1]]));
+    }
+
+    /**
+     * Names of skills.
+     *
+     * @return array<string, string[]>
+     */
+    public static function name_provider(): array {
+        $languages = '<span lang="de" class="multilang">Tests</span><span lang="en" class="multilang">Testing</span>';
+        return [
+            'signs' => ['Is p<0.05 enough? A & B', 'Is p< 0.05 enough? A & B'],
+            'tags' => ['<b>Loops</b>', 'Loops'],
+            'languages' => [$languages, $languages],
+        ];
+    }
 }

@@ -121,6 +121,13 @@ class save_graph extends external_api {
                 get_graph::edge_structure(),
                 'Every link of the course; links not listed are removed'
             ),
+            'revision' => new external_value(
+                PARAM_INT,
+                'Revision of the map these changes are based on; saving is refused when there is a newer one. Null to replace it',
+                VALUE_DEFAULT,
+                null,
+                NULL_ALLOWED
+            ),
         ]);
     }
 
@@ -130,12 +137,13 @@ class save_graph extends external_api {
      * @param int $courseid Course id.
      * @param array $nodes Nodes.
      * @param array $edges Edges.
+     * @param int|null $revision Revision the changes are based on, null to replace a newer one.
      * @return array
      */
-    public static function execute(int $courseid, array $nodes, array $edges): array {
+    public static function execute(int $courseid, array $nodes, array $edges, ?int $revision = null): array {
         $params = self::validate_parameters(
             self::execute_parameters(),
-            ['courseid' => $courseid, 'nodes' => $nodes, 'edges' => $edges]
+            ['courseid' => $courseid, 'nodes' => $nodes, 'edges' => $edges, 'revision' => $revision]
         );
         $context = context_course::instance($params['courseid']);
         self::validate_context($context);
@@ -152,8 +160,12 @@ class save_graph extends external_api {
         }
         manager::require_skilltree_course($params['courseid']);
         self::check_testouts($params['courseid'], $cleannodes, $context);
-        manager::save_graph($params['courseid'], $cleannodes, $params['edges']);
-        return ['saved' => true, 'issues' => advisor::issues(get_course($params['courseid']))];
+        manager::save_graph($params['courseid'], $cleannodes, $params['edges'], 'editor', $params['revision']);
+        return [
+            'saved' => true,
+            'revision' => manager::revision($params['courseid']),
+            'issues' => advisor::issues(get_course($params['courseid'])),
+        ];
     }
 
     /**
@@ -189,6 +201,7 @@ class save_graph extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'saved' => new external_value(PARAM_BOOL, 'True when the graph was saved'),
+            'revision' => new external_value(PARAM_INT, 'Revision of the saved map'),
             'issues' => new external_multiple_structure(get_graph::issue_structure(), 'Findings that did not stop saving'),
         ]);
     }

@@ -60,4 +60,32 @@ class behat_format_skilltree extends behat_base {
         }
         return new moodle_url($path, ['id' => $courseid]);
     }
+
+    /**
+     * Ends the session of a person while the map is open in the browser.
+     *
+     * @Given the session of :username ends beside the skill map
+     * @param string $username User name.
+     */
+    public function the_session_ends(string $username): void {
+        \core\session\manager::destroy_user_sessions($this->get_user_id_by_identifier($username));
+    }
+
+    /**
+     * Another teacher saves the map with one link, one minute from now, so that the order does not depend on the clock.
+     *
+     * @Given another teacher saves the skill map of :course with a link from section :from to section :to
+     * @param string $course Course short name.
+     * @param int $from Number of the section that comes first.
+     * @param int $to Number of the section that follows.
+     */
+    public function another_teacher_saves(string $course, int $from, int $to): void {
+        global $DB;
+        $courseid = (int) $this->get_course_id($course);
+        $ids = $DB->get_records_menu('course_sections', ['course' => $courseid], '', 'section, id');
+        \format_skilltree\manager::save_graph($courseid, [], [
+            ['fromsectionid' => $ids[$from], 'tosectionid' => $ids[$to], 'edgetype' => 'recommended', 'syncavailability' => 0],
+        ]);
+        $DB->set_field('format_skilltree_edges', 'timemodified', time() + MINSECS, ['courseid' => $courseid]);
+    }
 }
