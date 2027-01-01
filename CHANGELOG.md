@@ -2,6 +2,10 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 2.1.3 - 2027-01-01
+
+* Every template and stylesheet names its copyright holder and licence, as Moodle asks for. Nothing changes in use.
+
 ## 2.1.2 - 2027-01-01
 
 Fixed
