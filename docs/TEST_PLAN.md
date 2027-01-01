@@ -43,6 +43,7 @@ To start again, delete the course and the users whose names start with `st_`.
 | --- | --- | --- |
 | Unit tests | `vendor/bin/phpunit --testsuite format_skilltree_testsuite` | no failure; the tests of the import are skipped without `block_xp` |
 | One test | `vendor/bin/phpunit --filter test_map_survives_other_format` | no failure |
+| JavaScript | `node --test 'tests/js/*.test.mjs'` in the folder of the plugin, Node 22.15 or later | no failure |
 | Browser | `php admin/tool/behat/cli/run.php --tags=@format_skilltree` | all scenarios pass |
 | Code style | `moodle-plugin-ci phpcs --max-warnings 0` | no output |
 | JavaScript, styles | `moodle-plugin-ci grunt --max-lint-warnings 0` | `amd/build` unchanged |
@@ -100,7 +101,11 @@ About 15 minutes.
   prerequisite. Add an own restriction, change the link, remove it: the own restriction stays. (`availability_sync_test`)
 - [ ] TP-28 **Syllabus helper.** Paste a syllabus of a page: a proposal appears. Without a provider the button is not there.
 - [ ] TP-29 **Add skill** with the name "Is p<0.05?": the name is not cut off. (`test_plain_text`)
-- [ ] TP-30 **Two teachers** save different maps of the same course: the last one is stored completely.
+- [ ] TP-30 **Two teachers** open the editor. The first links skill 1 and 3 and saves. The second moves skill 5 and saves: a message
+  says that somebody else has saved the map, and nothing is stored. The second selects **Save map** again: now this map replaces
+  the other one. (Behat)
+- [ ] TP-39 **Deleted section.** Keep the editor open, delete skill 10 in a second tab, move skill 11 and save: stored, skill 10 is
+  gone. (`test_save_after_section_was_deleted`)
 - [ ] TP-31 Move, hide, show, duplicate and delete activities and sections below the map with mouse and keyboard. The map
   follows after a reload.
 
@@ -137,6 +142,8 @@ About 15 minutes.
 - [ ] TP-52 Backup with user data, restore, *Copy course* and *Import*: skills and links are complete and point to the new
   sections. A backup made with 2.1.0 of a course with subsections has *Activities in subsections count* set to no.
   (`backup_restore_test`)
+- [ ] TP-56 Unpack a backup, set `posx` of a skill to 2000000000 and `xppoints` to -75, pack and restore it: the skill is inside of
+  the map with 0 points. (`test_restore_of_impossible_values`)
 - [ ] TP-53 **Reset** with *Delete all completion data*: tiers are gone, after the ad hoc task no skill is mastered, and learners
   can earn everything again. The same with a skill whose activities are hidden, and with *Delete all grades*.
   (`test_course_reset`, `test_reset_of_hidden_skill`)
@@ -148,6 +155,9 @@ About 15 minutes.
 
 - [ ] TP-70 The import is offered only when learners have points in the block of this course.
 - [ ] TP-71 Import: the points are added to the total of each learner, on the map and in *Learner progress*.
+- [ ] TP-73 Put `st_tutor` and a learner of Lab 2 together into a group whose setting *Show group in dropdown
+  menu for activities in group mode* is off, as it is done for messages only: `st_tutor` does not get the points of this learner.
+  (`test_group_without_participation`)
 - [ ] TP-72 Take the import back: everybody has the points from before.
 
 ## Refused access
@@ -160,8 +170,10 @@ About 15 minutes.
 
 ## When something fails
 
-- [ ] TP-90 Move a skill, log out in a second tab, then select **Save map**: Moodle wants to open the login page, and the
-  browser asks first because of the unsaved changes. Those who stay on the page still see their map.
+- [ ] TP-90 Move a skill, log out in a second tab, then select **Save map**: a message above the map says that the login has ended,
+  and the skill stays where it is. Log in again in the second tab as the same person and save again: stored. (Behat, JavaScript)
+- [ ] TP-93 Paste a syllabus, switch the network off and send it: the text stays in the window with a message. (JavaScript)
+- [ ] TP-94 `st_s4` logs out in a second tab and changes from map to list: the list opens, no login page and no error. (JavaScript)
 - [ ] TP-91 A connection that needs 6 seconds for each answer: two clicks on **Save map** send the map once.
 - [ ] TP-92 The same connection: select **Save map** and move another skill before the answer is there. *Unsaved changes*
   stays, and the second **Save map** stores that skill too.

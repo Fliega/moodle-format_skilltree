@@ -57,10 +57,11 @@ final class backup_restore_test extends \advanced_testcase {
      *
      * @param \stdClass $course Course to back up.
      * @param bool $users Whether user data is included.
+     * @param string[] $changes Texts to replace in the files of the backup, keyed by the old text.
      * @return int The new course id.
      */
-    private function backup_and_restore(\stdClass $course, bool $users = false): int {
-        global $USER;
+    private function backup_and_restore(\stdClass $course, bool $users = false, array $changes = []): int {
+        global $CFG, $USER;
         $bc = new \backup_controller(
             \backup::TYPE_1COURSE,
             $course->id,
@@ -75,6 +76,14 @@ final class backup_restore_test extends \advanced_testcase {
         $backupid = 'format_skilltree_' . $course->id;
         $file->extract_to_pathname(get_file_packer('application/vnd.moodle.backup'), make_backup_temp_directory($backupid));
         $bc->destroy();
+        $found = '';
+        foreach ($changes ? glob("$CFG->tempdir/backup/$backupid/{course,sections/*}/*.xml", GLOB_BRACE) : [] as $path) {
+            $found .= $xml = file_get_contents($path);
+            file_put_contents($path, strtr($xml, $changes));
+        }
+        foreach (array_keys($changes) as $old) {
+            $this->assertStringContainsString($old, $found);
+        }
 
         $newcourseid = \restore_dbops::create_new_course($course->fullname, $course->shortname . '_r', $course->category);
         $rc = new \restore_controller(
@@ -309,5 +318,37 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertSame('topics', get_course($newcourseid)->format);
         $this->assertCount(4, get_fast_modinfo($newcourseid)->get_section_info_all());
         $this->assertFalse($DB->record_exists('format_skilltree_nodes', ['courseid' => $newcourseid]));
+    }
+
+    /**
+     * A backup file that was changed by hand brings in no card outside of the map and does not stop the restore.
+     */
+    public function test_restore_of_impossible_values(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $CFG->enableavailability = true;
+        $CFG->enablecompletion = true;
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['format' => 'skilltree', 'numsections' => 2, 'enablecompletion' => 1]);
+        $generator->create_module('page', ['course' => $course->id, 'section' => 1, 'completion' => COMPLETION_TRACKING_MANUAL]);
+        $ids = $DB->get_fieldset_select('course_sections', 'id', 'course = ? ORDER BY section', [$course->id]);
+        manager::save_graph((int) $course->id, [
+            ['sectionid' => $ids[1], 'posx' => 111, 'posy' => 222, 'icon' => 'fa-star', 'xppoints' => 75],
+        ], [
+            ['fromsectionid' => $ids[1], 'tosectionid' => $ids[2], 'edgetype' => 'and', 'syncavailability' => 1],
+        ]);
+        $newcourseid = $this->backup_and_restore(get_course($course->id), false, [
+            '<posx>111</posx>' => '<posx>2000000000</posx>',
+            '<posy>222</posy>' => '<posy>-5000</posy>',
+            '<xppoints>75</xppoints>' => '<xppoints>-75</xppoints>',
+            '<icon>fa-star</icon>' => '<icon>' . str_repeat('x', 300) . '</icon>',
+            '<value>{"op":"&amp;","c":[' => '<value>{"op":"&amp;","c":["x",',
+        ]);
+        $newid = $DB->get_field('course_sections', 'id', ['course' => $newcourseid, 'section' => 1]);
+        $node = manager::get_graph($newcourseid)['nodes'][$newid];
+        $this->assertSame([manager::MAX_COORDINATE, 0, 0], [(int) $node->posx, (int) $node->posy, (int) $node->xppoints]);
+        $this->assertSame(100, strlen($node->icon));
+        $this->assertCount(1, manager::get_graph($newcourseid)['edges']);
     }
 }

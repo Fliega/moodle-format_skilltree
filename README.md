@@ -84,18 +84,19 @@ settings choose *Skill tree*, and switch on activity completion.
 ## Quality
 
 <details>
-<summary>146 unit tests, and an update with 300 learners in which nobody lost a skill. The Moodle App itself was not used.</summary>
+<summary>153 unit tests, and an update with 300 learners in which nobody lost a skill. The Moodle App itself was not used.</summary>
 
 <br>
 
-| What | How much (version 2.1.1, Moodle 5.3) |
+| What | How much (version 2.1.2; rows marked * are from 2.1.1 on Moodle 5.3) |
 |---|---|
-| Unit tests | 146 tests with 1,684 checks, PostgreSQL and MariaDB, and on Moodle 4.5 |
-| Browser tests | 17 scenarios with 229 steps in Chrome, with accessibility checks of the editor and the three looks |
-| Realistic trial | 300 learners in 6 groups, 24 skills; states, points and tiers compared with separate database queries, no difference |
-| Large courses | 1, 50 and 150 sections, 0.2 seconds for the page of a learner |
-| Other formats | switched to topics, weeks, social and single activity and back without loss |
-| Update | from 2.1.0 with 300 learners: nobody lost a skill, points, a tier or an open section |
+| Unit tests | 153 tests with 1,693 checks on Moodle 5.3, and on 4.5, each with PostgreSQL and MariaDB; two of them need the block Level Up XP and were skipped |
+| JavaScript tests | 37 tests in Node.js 22 for the map editor and the map of the learner |
+| Browser tests | 19 scenarios with 259 steps in Chrome on Moodle 4.5 and 5.3, with accessibility checks of the editor and the three looks |
+| Realistic trial * | 300 learners in 6 groups, 24 skills; states, points and tiers compared with separate database queries, no difference |
+| Large courses * | 1, 50 and 150 sections, 0.2 seconds for the page of a learner |
+| Other formats * | switched to topics, weeks, social and single activity and back without loss |
+| Update * | from 2.1.0 with 300 learners: nobody lost a skill, points, a tier or an open section |
 
 The import of points was tried with version 21.1 of Level Up XP. For the Moodle App, only the content was checked on the server.
 The figures do not replace a trial on your own site; the [test plan](docs/TEST_PLAN.md) shows how to repeat them.

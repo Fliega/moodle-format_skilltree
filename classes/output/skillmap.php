@@ -886,6 +886,7 @@ class skillmap {
             'syllabus' => map_generator::is_available($context),
             'userid' => $this->userid,
             'maxtext' => map_generator::MAX_TEXT,
+            'revision' => manager::revision((int) $this->course->id),
         ];
     }
 }

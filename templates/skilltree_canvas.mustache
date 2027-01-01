@@ -79,7 +79,7 @@
 <section class="st-root st-mode-{{treemode}} st-skin-{{skin}}{{#editing}} st-editing{{/editing}}" id="st-{{uniqid}}" data-region="skilltree"
     data-courseid="{{courseid}}" data-editing="{{#editing}}1{{/editing}}{{^editing}}0{{/editing}}"
     data-view="{{#ismap}}map{{/ismap}}{{#islist}}list{{/islist}}" data-treemode="{{treemode}}"
-    {{#editor}}data-testouts="{{testouts}}" data-hasprogress="{{#hasprogress}}1{{/hasprogress}}" data-userid="{{userid}}" data-maxtext="{{maxtext}}"{{/editor}}
+    {{#editor}}data-testouts="{{testouts}}" data-hasprogress="{{#hasprogress}}1{{/hasprogress}}" data-userid="{{userid}}" data-maxtext="{{maxtext}}" data-revision="{{revision}}"{{/editor}}
     data-width="{{width}}" data-height="{{height}}" data-nodewidth="{{nodewidth}}" data-nodeheight="{{nodeheight}}"
     aria-labelledby="st-{{uniqid}}-title">
     <div class="st-head">
@@ -226,6 +226,7 @@
         <div data-region="st-issue-list">{{#hasissues}}{{> format_skilltree/issues }}{{/hasissues}}</div>
     </details>
     <p class="st-guide" data-region="st-guide" hidden></p>
+    <div data-region="st-problems"></div>
     {{/editing}}
     <div class="visually-hidden" aria-live="polite" data-region="st-live"></div>
 

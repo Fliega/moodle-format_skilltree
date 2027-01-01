@@ -487,6 +487,9 @@ function format_skilltree_inplace_editable($itemtype, $itemid, $newvalue) {
         [$itemid, 'skilltree'],
         MUST_EXIST
     );
+    // Core would cut a name such as "p<0.05" at the sign.
+    $length = $DB->get_columns('course_sections')['name']->max_length;
+    $newvalue = \format_skilltree\manager::plain_text((string) $newvalue, $length);
     return course_get_format($section->course)->inplace_editable_update_section_name($section, $itemtype, $newvalue);
 }
 

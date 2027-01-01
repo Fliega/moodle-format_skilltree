@@ -2,6 +2,23 @@
 
 All notable changes to `format_skilltree` are listed here. Versions follow semantic versioning.
 
+## 2.1.2 - 2027-01-01
+
+Fixed
+
+* When two teachers arrange the same map, the second one is told that somebody else has saved it. Before, the map of the first was replaced without a word. Saving once more replaces it on purpose.
+* Changes in the map editor stay on the page when the login has ended or the connection is lost. Before, the login page opened and they were gone. After a login in another tab, **Save map** works again.
+* The text of the syllabus helper and the name of a new skill stay in their window when they cannot be sent.
+* A double click on **Add skill**, **Auto-Build** or the syllabus helper opens one window.
+* A map can be saved after a colleague has deleted one of its sections. Before, every attempt was refused until the page was loaded again.
+* A minimum grade of 0 stays 0. Before, opening and saving the map made it 80.
+* Renaming a skill in the map keeps the text after a "<", as in "p<0.05".
+* The panel of the editor shows the links of the skill selected last when the server is slow.
+* Groups that are only for messages no longer give teachers access to the imported points of their members.
+* Learners stay on the page when the choice between map and list cannot be stored.
+* Deleting a template that a colleague has just deleted is no error any more.
+* A backup with impossible positions, points or restrictions can be restored, and no skill lies outside of the map.
+
 ## 2.1.1 - 2026-12-26
 
 Fixed
